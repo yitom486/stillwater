@@ -178,6 +178,28 @@ function hasAllLocales(entry: PostAiSummary | undefined): boolean {
   return SUMMARY_LOCALES.every((loc) => Boolean(normalizeLocaleBlock(entry.locales[loc])));
 }
 
+function buildContextExcerpt(plainBody: string, budget = 14000): string {
+  if (plainBody.length <= budget) return plainBody;
+  const head = plainBody.slice(0, 5000);
+  const tail = plainBody.slice(-4000);
+  const midStart = 5000;
+  const midSpan = plainBody.length - 9000;
+  const sliceLen = 2500;
+  const mid1Pos = midStart + Math.floor(midSpan * 0.25);
+  const mid2Pos = midStart + Math.floor(midSpan * 0.65);
+  const mid1 = plainBody.slice(mid1Pos, mid1Pos + sliceLen);
+  const mid2 = plainBody.slice(mid2Pos, mid2Pos + sliceLen);
+  return [
+    head,
+    "\n[... middle excerpt 1 ...]\n",
+    mid1,
+    "\n[... middle excerpt 2 ...]\n",
+    mid2,
+    "\n[... closing section ...]\n",
+    tail,
+  ].join("");
+}
+
 async function generateFourLanguageSummary(
   config: ProviderConfig,
   post: {
@@ -203,13 +225,13 @@ async function generateFourLanguageSummary(
     "4. Each locale value must match: { \"tldr\": string (1-2 concise sentences), \"keyPoints\": string[] (3-4 crisp bullet points), \"readingNote\": string (1 short sentence on who/why to read) }.",
   ].join("\n");
 
-  const truncatedBody = post.plainBody.slice(0, 12000);
+  const sampledBody = buildContextExcerpt(post.plainBody, 14000);
   const userPrompt = [
     `Title: ${post.title}`,
     post.excerpt ? `Excerpt: ${post.excerpt}` : "",
     `Type: ${post.postType}`,
     "--- SOURCE TEXT ---",
-    truncatedBody,
+    sampledBody,
   ]
     .filter(Boolean)
     .join("\n");
@@ -356,33 +378,55 @@ async function main() {
     return;
   }
 
+  const envConcurrency = Number.parseInt(
+    process.env.AI_SUMMARY_CONCURRENCY ?? "",
+    10,
+  );
+  const targetConcurrency =
+    Number.isFinite(envConcurrency) && envConcurrency > 0
+      ? Math.min(20, envConcurrency)
+      : 10;
+
   const batch = candidates.slice(0, maxPerRun);
+  const concurrency = Math.min(targetConcurrency, batch.length);
   console.log(
-    `[stillwater:ai] Generating 4-language summaries for ${batch.length}/${candidates.length} changed post(s) via ${config.provider} (${config.model})...`,
+    `[stillwater:ai] Generating 4-language summaries for ${batch.length}/${candidates.length} changed post(s) via ${config.provider} (${config.model}, concurrency=${concurrency})...`,
   );
 
   let updated = 0;
   let cursor = 0;
-  const concurrency = Math.min(4, batch.length);
 
   await Promise.all(
     Array.from({ length: concurrency }, async () => {
       while (cursor < batch.length) {
         const post = batch[cursor++]!;
-        try {
-          const locales = await generateFourLanguageSummary(config, post);
-          cache[post.slug] = {
-            contentHash: post.contentHash,
-            provider: config.provider,
-            model: config.model,
-            generatedAt: new Date().toISOString(),
-            locales,
-          };
-          updated += 1;
-          console.log(`[stillwater:ai] ✓ ${post.slug}`);
-        } catch (err) {
+        let lastErr: unknown;
+        for (let attempt = 1; attempt <= 2; attempt += 1) {
+          try {
+            const locales = await generateFourLanguageSummary(config, post);
+            cache[post.slug] = {
+              contentHash: post.contentHash,
+              provider: config.provider,
+              model: config.model,
+              generatedAt: new Date().toISOString(),
+              locales,
+            };
+            updated += 1;
+            console.log(`[stillwater:ai] ✓ ${post.slug}`);
+            lastErr = null;
+            break;
+          } catch (err) {
+            lastErr = err;
+            if (attempt < 2) {
+              await new Promise((resolve) =>
+                setTimeout(resolve, 1500 + Math.floor(Math.random() * 1000)),
+              );
+            }
+          }
+        }
+        if (lastErr) {
           console.warn(
-            `[stillwater:ai] ⚠ Skipped ${post.slug}: ${err instanceof Error ? err.message : String(err)}`,
+            `[stillwater:ai] ⚠ Skipped ${post.slug}: ${lastErr instanceof Error ? lastErr.message : String(lastErr)}`,
           );
         }
       }
