@@ -52,8 +52,7 @@ jobs:
           fi
 
       - name: Restore AI reader notes cache
-        if: steps.guides.outputs.unchanged != 'true'
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: src/ai-summaries.json
           key: stillwater-ai-brief-v3-${{ hashFiles('content/**/*.md', 'content/**/*.mdx', 'content/**/*.html') }}-${{ github.run_id }}
@@ -62,6 +61,7 @@ jobs:
             stillwater-ai-brief-v3-
 
       - name: Generate incremental 4-language AI summaries (non-blocking)
+        id: ai_summaries
         if: steps.guides.outputs.unchanged != 'true'
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
@@ -71,7 +71,22 @@ jobs:
           CLOUDFLARE_AI_API_TOKEN: ${{ secrets.CLOUDFLARE_AI_API_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: bun run ai:summaries
+        shell: bash
+        run: |
+          before_sha="$(sha256sum src/ai-summaries.json | awk '{print $1}')"
+          bun run ai:summaries
+          after_sha="$(sha256sum src/ai-summaries.json | awk '{print $1}')"
+          if [[ "$after_sha" != "$before_sha" ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Save AI reader notes cache
+        if: steps.ai_summaries.outputs.changed == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: src/ai-summaries.json
+          key: stillwater-ai-brief-v3-${{ hashFiles('content/**/*.md', 'content/**/*.mdx', 'content/**/*.html') }}-${{ github.run_id }}
 
       - name: Build content and Worker bundle
         if: steps.guides.outputs.unchanged != 'true'

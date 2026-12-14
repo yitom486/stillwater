@@ -122,8 +122,20 @@ function stripToPlainText(text: string, isHtml: boolean): string {
   return cleaned.replace(/\s+/g, " ").trim();
 }
 
-function walkContentFiles(dir: string, out: string[] = []): string[] {
+export function isCategoryHidden(categoryDir: string): boolean {
+  const indexPath = path.join(categoryDir, "index.md");
+  if (!existsSync(indexPath)) return false;
+  try {
+    const parsed = matter(readFileSync(indexPath, "utf-8"));
+    return Boolean((parsed.data as Record<string, unknown> | undefined)?.hidden);
+  } catch {
+    return false;
+  }
+}
+
+export function walkContentFiles(dir: string, out: string[] = []): string[] {
   if (!existsSync(dir)) return out;
+  if (isCategoryHidden(dir)) return out;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.name.startsWith(".")) continue;
     const full = path.join(dir, entry.name);
@@ -144,7 +156,7 @@ function walkContentFiles(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-function extractJsonObject(raw: string): Record<string, unknown> | null {
+export function extractJsonObject(raw: string): Record<string, unknown> | null {
   const trimmed = raw.trim();
   const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
   const candidate = fenced?.[1]?.trim() ?? trimmed;
@@ -158,7 +170,7 @@ function extractJsonObject(raw: string): Record<string, unknown> | null {
   }
 }
 
-function hasValidV2Locales(entry: PostAiSummary | undefined): boolean {
+export function hasValidSummaryLocales(entry: PostAiSummary | undefined): boolean {
   if (!entry || entry.promptVersion !== PROMPT_VERSION || !entry.locales) {
     return false;
   }
@@ -198,6 +210,11 @@ async function generateFourLanguageNotes(
     excerpt: string;
     plainBody: string;
   },
+  options: {
+    attempt: number;
+    reasoningEffort?: string;
+    timeoutMs: number;
+  },
 ): Promise<Record<SummaryLocale, string>> {
   const systemPrompt = [
     '请客观、理性、平实地梳理下面这篇文章，分别用中文（zh）、英文（en）、日文（ja）、韩文（ko）输出，放入 JSON 对象 {"zh": "...", "en": "...", "ja": "...", "ko": "..."}（每个值为自由格式的 Markdown）。',
@@ -225,7 +242,7 @@ async function generateFourLanguageNotes(
     Authorization: `Bearer ${config.apiKey}`,
   };
   if (config.baseUrl.includes("opencode.ai")) {
-    headers["x-opencode-session"] = `stillwater-notes-${post.slug}`;
+    headers["x-opencode-session"] = `stillwater-notes-${post.slug}-a${options.attempt}`;
   }
 
   const payload: Record<string, unknown> = {
@@ -238,13 +255,13 @@ async function generateFourLanguageNotes(
     ],
   };
 
-  if (config.reasoningEffort) {
-    payload.reasoning_effort = config.reasoningEffort;
+  if (options.reasoningEffort) {
+    payload.reasoning_effort = options.reasoningEffort;
   }
 
   const response = await fetch(`${config.baseUrl}/chat/completions`, {
     method: "POST",
-    signal: AbortSignal.timeout(180_000),
+    signal: AbortSignal.timeout(options.timeoutMs),
     headers,
     body: JSON.stringify(payload),
   });
@@ -308,6 +325,7 @@ async function main() {
       >)
     : {};
 
+  const activeSlugs = new Set<string>();
   const candidates: Array<{
     postType: PostType;
     slug: string;
@@ -329,7 +347,6 @@ async function main() {
 
       const slug = typeof meta.slug === "string" ? meta.slug.trim() : "";
       if (!slug) continue;
-      if (slugArg && slug !== slugArg) continue;
 
       const title =
         typeof meta.title === "string" && meta.title.trim()
@@ -340,13 +357,16 @@ async function main() {
       const plainBody = stripToPlainText(body, isHtml);
       if (plainBody.length < 160) continue;
 
+      activeSlugs.add(slug);
+      if (slugArg && slug !== slugArg) continue;
+
       const contentHash = createHash("sha256")
         .update(`${postType}\n${title}\n${excerpt}\n${plainBody}`)
         .digest("hex")
         .slice(0, 16);
 
       const existing = cache[slug];
-      if (!force && existing?.contentHash === contentHash && hasValidV2Locales(existing)) {
+      if (!force && existing?.contentHash === contentHash && hasValidSummaryLocales(existing)) {
         continue;
       }
 
@@ -361,10 +381,39 @@ async function main() {
     }
   }
 
-  if (candidates.length === 0) {
-    console.log(
-      `[stillwater:ai] All published posts already have up-to-date ${PROMPT_VERSION} reader notes (${Object.keys(cache).length} cached).`,
+  let pruned = 0;
+  if (!slugArg) {
+    for (const cachedSlug of Object.keys(cache)) {
+      if (!activeSlugs.has(cachedSlug)) {
+        delete cache[cachedSlug];
+        pruned += 1;
+      }
+    }
+  }
+
+  const persistCache = () => {
+    const sorted: Record<string, PostAiSummary> = {};
+    for (const key of Object.keys(cache).sort()) {
+      sorted[key] = cache[key]!;
+    }
+    writeFileSync(
+      SUMMARY_CACHE_PATH,
+      `${JSON.stringify(sorted, null, 2)}\n`,
+      "utf-8",
     );
+  };
+
+  if (candidates.length === 0) {
+    if (pruned > 0) {
+      persistCache();
+      console.log(
+        `[stillwater:ai] Pruned ${pruned} stale/hidden reader note(s) from src/ai-summaries.json (${Object.keys(cache).length} active).`,
+      );
+    } else {
+      console.log(
+        `[stillwater:ai] All published posts already have up-to-date ${PROMPT_VERSION} reader notes (${Object.keys(cache).length} cached).`,
+      );
+    }
     return;
   }
 
@@ -383,6 +432,14 @@ async function main() {
     `[stillwater:ai] Generating ${PROMPT_VERSION} 4-language reader notes for ${batch.length}/${candidates.length} post(s) via ${config.provider} (${config.model}, effort=${config.reasoningEffort ?? "default"}, concurrency=${concurrency})...`,
   );
 
+  const attemptPlans = [
+    { reasoningEffort: config.reasoningEffort, timeoutMs: 180_000 },
+    { reasoningEffort: config.reasoningEffort, timeoutMs: 210_000 },
+    ...(config.reasoningEffort === "high"
+      ? [{ reasoningEffort: "medium", timeoutMs: 180_000 }]
+      : []),
+  ];
+
   let updated = 0;
   let cursor = 0;
 
@@ -391,27 +448,41 @@ async function main() {
       while (cursor < batch.length) {
         const post = batch[cursor++]!;
         let lastErr: unknown;
-        for (let attempt = 1; attempt <= 2; attempt += 1) {
+        for (let idx = 0; idx < attemptPlans.length; idx += 1) {
+          const attempt = idx + 1;
+          const plan = attemptPlans[idx]!;
           try {
-            const locales = await generateFourLanguageNotes(config, post);
+            const locales = await generateFourLanguageNotes(config, post, {
+              attempt,
+              reasoningEffort: plan.reasoningEffort,
+              timeoutMs: plan.timeoutMs,
+            });
             cache[post.slug] = {
               contentHash: post.contentHash,
               promptVersion: PROMPT_VERSION,
               provider: config.provider,
               model: config.model,
-              ...(config.reasoningEffort
-                ? { reasoningEffort: config.reasoningEffort }
+              ...(plan.reasoningEffort
+                ? { reasoningEffort: plan.reasoningEffort }
                 : {}),
               generatedAt: new Date().toISOString(),
               locales,
             };
             updated += 1;
-            console.log(`[stillwater:ai] ✓ ${post.slug}`);
+            const suffix =
+              plan.reasoningEffort && plan.reasoningEffort !== config.reasoningEffort
+                ? ` (effort=${plan.reasoningEffort})`
+                : "";
+            console.log(`[stillwater:ai] ✓ ${post.slug}${suffix}`);
             lastErr = null;
             break;
           } catch (err) {
             lastErr = err;
-            if (attempt < 2) {
+            const msg = err instanceof Error ? err.message : String(err);
+            if (attempt < attemptPlans.length) {
+              console.warn(
+                `[stillwater:ai] ↻ Retry ${post.slug} (attempt ${attempt}/${attemptPlans.length} failed: ${msg})`,
+              );
               await new Promise((resolve) =>
                 setTimeout(resolve, 1500 + Math.floor(Math.random() * 1000)),
               );
@@ -427,20 +498,14 @@ async function main() {
     }),
   );
 
-  if (updated > 0) {
-    const sorted: Record<string, PostAiSummary> = {};
-    for (const key of Object.keys(cache).sort()) {
-      sorted[key] = cache[key]!;
-    }
-    writeFileSync(
-      SUMMARY_CACHE_PATH,
-      `${JSON.stringify(sorted, null, 2)}\n`,
-      "utf-8",
-    );
+  if (updated > 0 || pruned > 0) {
+    persistCache();
     console.log(
-      `[stillwater:ai] Saved ${updated} updated reader note(s) to src/ai-summaries.json`,
+      `[stillwater:ai] Saved ${updated} updated${pruned > 0 ? `, pruned ${pruned} stale` : ""} reader note(s) to src/ai-summaries.json (${Object.keys(cache).length} active)`,
     );
   }
 }
 
-void main();
+if (import.meta.main) {
+  void main();
+}

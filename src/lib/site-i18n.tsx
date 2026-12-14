@@ -98,8 +98,6 @@ export interface SiteDictionary {
     aiSummarySubtitle: string;
     aiSummaryExpand: string;
     aiSummaryCollapse: string;
-    aiSummaryKeyPoints: string;
-    aiSummaryNote: string;
     aiSummaryGeneratedBy: (model: string) => string;
   };
   htmlPost: {
@@ -246,8 +244,6 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       aiSummarySubtitle: "核心概念与论述脉络的客观梳理",
       aiSummaryExpand: "展开",
       aiSummaryCollapse: "收起",
-      aiSummaryKeyPoints: "核心要点",
-      aiSummaryNote: "阅读提示",
       aiSummaryGeneratedBy: (model) => `${model}`,
     },
     htmlPost: {
@@ -395,8 +391,6 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       aiSummarySubtitle: "Objective overview of core concepts & open boundaries",
       aiSummaryExpand: "Read",
       aiSummaryCollapse: "Collapse",
-      aiSummaryKeyPoints: "Key Takeaways",
-      aiSummaryNote: "Reading Note",
       aiSummaryGeneratedBy: (model) => `${model}`,
     },
     htmlPost: {
@@ -545,8 +539,6 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       aiSummarySubtitle: "核心となる概念と論点の客観的な整理",
       aiSummaryExpand: "開く",
       aiSummaryCollapse: "閉じる",
-      aiSummaryKeyPoints: "主なポイント",
-      aiSummaryNote: "読む前のメモ",
       aiSummaryGeneratedBy: (model) => `${model}`,
     },
     htmlPost: {
@@ -695,8 +687,6 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       aiSummarySubtitle: "핵심 개념과 논점의 객관적 정리",
       aiSummaryExpand: "열기",
       aiSummaryCollapse: "접기",
-      aiSummaryKeyPoints: "핵심 포인트",
-      aiSummaryNote: "읽기 전 메모",
       aiSummaryGeneratedBy: (model) => `${model}`,
     },
     htmlPost: {

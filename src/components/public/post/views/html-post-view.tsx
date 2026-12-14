@@ -1,11 +1,19 @@
-import { ArrowLeft, ArrowRight, Loader2, Maximize2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2, Maximize2, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import Link from "@/components/compat/app-link";
 import { PostMetricsBar } from "@/components/post-metrics-bar";
 import { AiSummaryCard } from "@/components/public/post/components/ai-summary-card";
 import { MobileReadingDock } from "@/components/public/post/components/mobile-reading-dock";
-import { useTheme } from "@/components/theme-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { useTheme } from "@/components/theme-provider";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { getSeriesNeighbors, sortSeriesPosts } from "@/lib/article-series";
 import { getPostsByType } from "@/lib/content";
 import type { ContentPost } from "@/lib/content-types";
@@ -151,6 +159,43 @@ export function HtmlPostView({ post }: HtmlPostViewProps) {
             <div className="hidden px-2 sm:block">
               <PostMetricsBar slug={post.slug} />
             </div>
+            {post.aiSummary && (
+              <>
+                <div className="h-4 w-px bg-border/70" />
+                <Sheet>
+                  <SheetTrigger
+                    render={
+                      <button
+                        type="button"
+                        aria-label={t.post.aiSummaryTitle}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/10"
+                      />
+                    }
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">
+                      {t.post.aiSummaryTitle}
+                    </span>
+                  </SheetTrigger>
+                  <SheetContent
+                    side="right"
+                    className="w-[92vw] overflow-y-auto p-4 sm:max-w-lg sm:p-5"
+                  >
+                    <SheetHeader className="sr-only">
+                      <SheetTitle>{t.post.aiSummaryTitle}</SheetTitle>
+                      <SheetDescription>
+                        {t.post.aiSummarySubtitle}
+                      </SheetDescription>
+                    </SheetHeader>
+                    <AiSummaryCard
+                      summary={post.aiSummary}
+                      defaultOpen
+                      className="mt-8 border-none bg-transparent"
+                    />
+                  </SheetContent>
+                </Sheet>
+              </>
+            )}
             <ThemeToggle />
           </div>
         </div>

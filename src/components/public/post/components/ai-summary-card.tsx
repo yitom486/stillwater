@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 interface AiSummaryCardProps {
   summary: PostAiSummary | null;
   className?: string;
+  defaultOpen?: boolean;
 }
 
 function resolveNoteText(value: unknown): string {
@@ -32,9 +33,13 @@ function resolveNoteText(value: unknown): string {
   return "";
 }
 
-export function AiSummaryCard({ summary, className }: AiSummaryCardProps) {
+export function AiSummaryCard({
+  summary,
+  className,
+  defaultOpen = false,
+}: AiSummaryCardProps) {
   const { locale, t } = useSiteLocale();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [activeLocale, setActiveLocale] = useState<SummaryLocale>(locale);
 
   useEffect(() => {
