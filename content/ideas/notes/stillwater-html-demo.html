@@ -1,0 +1,122 @@
+<!--
+---
+title: 止水涟漪：独立 HTML 交互文档示例
+slug: stillwater-html-demo
+status: published
+published_at: 2026-12-14
+tags: ["HTML", "可视化", "Canvas"]
+summary: 一篇自带完整样式与 Canvas 交互脚本的独立 HTML 文档示例，演示无束缚排版与自动链接导航保护。
+render_mode: immersive
+---
+-->
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>止水涟漪：独立 HTML 交互文档示例</title>
+    <style>
+      :root {
+        --bg: #fafaf7;
+        --fg: #18181b;
+        --muted: #52525b;
+        --accent: #059669;
+        --panel: #ffffff;
+        --line: rgba(24, 24, 27, 0.1);
+      }
+      html[data-theme="dark"], html.dark {
+        --bg: #0c0e12;
+        --fg: #f4f4f5;
+        --muted: #a1a1aa;
+        --accent: #34d399;
+        --panel: #141820;
+        --line: rgba(244, 244, 245, 0.12);
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: system-ui, -apple-system, sans-serif;
+        line-height: 1.75;
+      }
+      .wrap {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 56px 24px 80px;
+      }
+      h1 { font-size: clamp(2rem, 5vw, 3.2rem); letter-spacing: -0.03em; margin: 0 0 12px; }
+      p { color: var(--muted); max-width: 65ch; }
+      .stage {
+        margin: 32px 0;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        overflow: hidden;
+        background: var(--panel);
+      }
+      canvas { display: block; width: 100%; height: 280px; cursor: crosshair; }
+      .links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+      .links a {
+        color: var(--accent);
+        text-decoration: none;
+        border: 1px solid var(--line);
+        padding: 6px 14px;
+        border-radius: 999px;
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <h1>止水涟漪</h1>
+      <p>这是一篇完整的独立 <code>.html</code> 文档：本地可直接双击预览，构建到 Stillwater 后既享有 100% 自由样式与原生脚本，又自动避免 iframe 导航套娃。</p>
+      <div class="stage">
+        <canvas id="ripple"></canvas>
+      </div>
+      <section id="notes">
+        <h2>导航行为说明</h2>
+        <div class="links">
+          <a href="#notes">页内锚点（保留在文档内）</a>
+          <a href="./on-simplicity.md">站内相对链接（顶层窗口跳转）</a>
+          <a href="https://github.com/sumanin5">外部链接（新标签页打开）</a>
+        </div>
+      </section>
+    </main>
+    <script>
+      const canvas = document.getElementById("ripple");
+      const ctx = canvas.getContext("2d");
+      const ripples = [];
+      function resize() {
+        canvas.width = canvas.clientWidth * devicePixelRatio;
+        canvas.height = canvas.clientHeight * devicePixelRatio;
+      }
+      resize();
+      window.addEventListener("resize", resize);
+      canvas.addEventListener("pointerdown", (e) => {
+        const rect = canvas.getBoundingClientRect();
+        ripples.push({
+          x: (e.clientX - rect.left) * devicePixelRatio,
+          y: (e.clientY - rect.top) * devicePixelRatio,
+          r: 4,
+          alpha: 0.9,
+        });
+      });
+      function tick() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (let i = ripples.length - 1; i >= 0; i--) {
+          const item = ripples[i];
+          item.r += 2.6;
+          item.alpha *= 0.975;
+          ctx.beginPath();
+          ctx.arc(item.x, item.y, item.r, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(16, 185, 129, ${item.alpha})`;
+          ctx.lineWidth = 2 * devicePixelRatio;
+          ctx.stroke();
+          if (item.alpha < 0.02) ripples.splice(i, 1);
+        }
+        requestAnimationFrame(tick);
+      }
+      tick();
+    </script>
+  </body>
+</html>
