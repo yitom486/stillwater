@@ -1,5 +1,6 @@
 "use client";
 
+import { Markdown } from "@tanstack/markdown/react";
 import { ChevronDown, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { PostAiSummary, SummaryLocale } from "@/lib/content-types";
@@ -9,6 +10,26 @@ import { cn } from "@/lib/utils";
 interface AiSummaryCardProps {
   summary: PostAiSummary | null;
   className?: string;
+}
+
+function resolveNoteText(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  // Graceful fallback if any legacy structured cache object is ever encountered.
+  if (value && typeof value === "object") {
+    const obj = value as {
+      tldr?: string;
+      keyPoints?: string[];
+      readingNote?: string;
+    };
+    const parts: string[] = [];
+    if (obj.tldr) parts.push(obj.tldr);
+    if (Array.isArray(obj.keyPoints) && obj.keyPoints.length > 0) {
+      parts.push(obj.keyPoints.map((p) => `- ${p}`).join("\n"));
+    }
+    if (obj.readingNote) parts.push(`> ${obj.readingNote}`);
+    return parts.join("\n\n").trim();
+  }
+  return "";
 }
 
 export function AiSummaryCard({ summary, className }: AiSummaryCardProps) {
@@ -22,13 +43,17 @@ export function AiSummaryCard({ summary, className }: AiSummaryCardProps) {
 
   if (!summary) return null;
 
-  const current =
-    summary.locales[activeLocale] ??
-    summary.locales[locale] ??
-    summary.locales.zh ??
-    summary.locales.en;
+  const note =
+    resolveNoteText(summary.locales[activeLocale]) ||
+    resolveNoteText(summary.locales[locale]) ||
+    resolveNoteText(summary.locales.zh) ||
+    resolveNoteText(summary.locales.en);
 
-  if (!current) return null;
+  if (!note) return null;
+
+  const modelLabel = summary.reasoningEffort
+    ? `${summary.model} · ${summary.reasoningEffort}`
+    : summary.model;
 
   return (
     <section
@@ -73,10 +98,10 @@ export function AiSummaryCard({ summary, className }: AiSummaryCardProps) {
       </button>
 
       {open && (
-        <div className="space-y-4 border-t border-border/55 px-4 pb-4 pt-3.5 sm:px-5 sm:pb-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-primary">
-              TL;DR
+        <div className="space-y-4 border-t border-border/55 px-4 pb-5 pt-4 sm:px-6 sm:pb-6">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[11px] text-muted-foreground/80">
+              {t.post.aiSummaryGeneratedBy(modelLabel)}
             </span>
             <div
               role="group"
@@ -105,43 +130,9 @@ export function AiSummaryCard({ summary, className }: AiSummaryCardProps) {
             </div>
           </div>
 
-          <p className="text-sm leading-7 text-foreground/95 sm:text-[15px]">
-            {current.tldr}
-          </p>
-
-          {current.keyPoints.length > 0 && (
-            <div className="space-y-2">
-              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-                {t.post.aiSummaryKeyPoints}
-              </p>
-              <ol className="space-y-1.5">
-                {current.keyPoints.map((point, index) => (
-                  <li
-                    key={`${activeLocale}-${index}`}
-                    className="flex items-start gap-2.5 text-sm leading-6 text-muted-foreground"
-                  >
-                    <span className="mt-0.5 shrink-0 font-mono text-[11px] tabular-nums text-primary">
-                      {String(index + 1).padStart(2, "0")}
-                    </span>
-                    <span>{point}</span>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
-
-          {current.readingNote && (
-            <p className="border-l-2 border-seal/60 pl-3 text-xs leading-6 text-muted-foreground">
-              <span className="font-medium text-foreground/85">
-                {t.post.aiSummaryNote}：
-              </span>
-              {current.readingNote}
-            </p>
-          )}
-
-          <p className="font-mono text-[11px] text-muted-foreground/75">
-            {t.post.aiSummaryGeneratedBy(summary.model)}
-          </p>
+          <div className="prose prose-sm dark:prose-invert max-w-none prose-headings:font-serif prose-headings:font-semibold prose-headings:tracking-tight prose-p:leading-7 prose-p:text-foreground/90 prose-blockquote:border-l-seal/70 prose-blockquote:text-muted-foreground prose-strong:text-foreground prose-li:text-foreground/85 prose-code:rounded prose-code:bg-muted/70 prose-code:px-1.5 prose-code:py-0.5 prose-code:text-[12px] prose-code:before:content-none prose-code:after:content-none">
+            <Markdown allowHtml={false}>{note}</Markdown>
+          </div>
         </div>
       )}
     </section>

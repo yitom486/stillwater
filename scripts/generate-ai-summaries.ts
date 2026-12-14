@@ -8,7 +8,6 @@ import {
 import path from "node:path";
 import matter from "gray-matter";
 import type {
-  LocalizedAiSummary,
   PostAiSummary,
   PostType,
   SummaryLocale,
@@ -24,12 +23,14 @@ const IGNORED_DOCS = new Set([
 ]);
 const SUMMARY_LOCALES: SummaryLocale[] = ["zh", "en", "ja", "ko"];
 const SUMMARY_CACHE_PATH = path.resolve("src/ai-summaries.json");
+const PROMPT_VERSION = "v2-reader-notes";
 
 interface ProviderConfig {
   provider: string;
   baseUrl: string;
   apiKey: string;
   model: string;
+  reasoningEffort?: string;
 }
 
 function resolveContentRoot(): string {
@@ -58,7 +59,10 @@ function resolveProvider(): ProviderConfig | null {
     const provider =
       process.env.AI_SUMMARY_PROVIDER?.trim() ||
       (baseUrl.includes("opencode.ai") ? "opencode-go" : "openai-compatible");
-    return { provider, baseUrl, apiKey: explicitKey, model };
+    const reasoningEffort =
+      process.env.AI_SUMMARY_REASONING_EFFORT?.trim() ||
+      (model.startsWith("deepseek") ? "high" : undefined);
+    return { provider, baseUrl, apiKey: explicitKey, model, reasoningEffort };
   }
 
   const cfAccount = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
@@ -154,37 +158,22 @@ function extractJsonObject(raw: string): Record<string, unknown> | null {
   }
 }
 
-function normalizeLocaleBlock(value: unknown): LocalizedAiSummary | null {
-  if (!value || typeof value !== "object") return null;
-  const obj = value as Record<string, unknown>;
-  const tldr = typeof obj.tldr === "string" ? obj.tldr.trim() : "";
-  const rawPoints = Array.isArray(obj.keyPoints) ? obj.keyPoints : [];
-  const keyPoints = rawPoints
-    .filter((item): item is string => typeof item === "string")
-    .map((item) => item.trim())
-    .filter(Boolean)
-    .slice(0, 5);
-  const readingNote =
-    typeof obj.readingNote === "string" && obj.readingNote.trim()
-      ? obj.readingNote.trim()
-      : undefined;
-
-  if (!tldr || keyPoints.length === 0) return null;
-  return { tldr, keyPoints, ...(readingNote ? { readingNote } : {}) };
+function hasValidV2Locales(entry: PostAiSummary | undefined): boolean {
+  if (!entry || entry.promptVersion !== PROMPT_VERSION || !entry.locales) {
+    return false;
+  }
+  return SUMMARY_LOCALES.every(
+    (loc) => typeof entry.locales[loc] === "string" && entry.locales[loc].trim().length >= 20,
+  );
 }
 
-function hasAllLocales(entry: PostAiSummary | undefined): boolean {
-  if (!entry?.locales) return false;
-  return SUMMARY_LOCALES.every((loc) => Boolean(normalizeLocaleBlock(entry.locales[loc])));
-}
-
-function buildContextExcerpt(plainBody: string, budget = 14000): string {
+function buildContextExcerpt(plainBody: string, budget = 16000): string {
   if (plainBody.length <= budget) return plainBody;
-  const head = plainBody.slice(0, 5000);
-  const tail = plainBody.slice(-4000);
-  const midStart = 5000;
-  const midSpan = plainBody.length - 9000;
-  const sliceLen = 2500;
+  const head = plainBody.slice(0, 6000);
+  const tail = plainBody.slice(-4500);
+  const midStart = 6000;
+  const midSpan = plainBody.length - 10500;
+  const sliceLen = 2750;
   const mid1Pos = midStart + Math.floor(midSpan * 0.25);
   const mid2Pos = midStart + Math.floor(midSpan * 0.65);
   const mid1 = plainBody.slice(mid1Pos, mid1Pos + sliceLen);
@@ -200,7 +189,7 @@ function buildContextExcerpt(plainBody: string, budget = 14000): string {
   ].join("");
 }
 
-async function generateFourLanguageSummary(
+async function generateFourLanguageNotes(
   config: ProviderConfig,
   post: {
     postType: PostType;
@@ -209,31 +198,25 @@ async function generateFourLanguageSummary(
     excerpt: string;
     plainBody: string;
   },
-): Promise<Record<SummaryLocale, LocalizedAiSummary>> {
-  const isEssay = post.postType === "ideas";
-  const toneGuide = isEssay
-    ? "This is a reflective personal essay. Capture the central question and core observations concisely without sounding robotic or spoiling narrative endings."
-    : "This is a technical engineering column article. Lead with the main engineering conclusion, architectural tradeoffs, and concrete practices grounded strictly in the text.";
-
+): Promise<Record<SummaryLocale, string>> {
   const systemPrompt = [
-    "You are an editorial assistant for Stillwater, a technical engineering & digital garden blog.",
-    toneGuide,
-    "Rules:",
-    "1. Stay 100% faithful to the source text. Never invent numbers, benchmarks, or claims not present in the article.",
-    "2. Avoid stiff AI clichés (such as '本文主要探讨了', '综上所述', 'In conclusion', 'delve into'). Write crisp, natural, publishable prose.",
-    "3. Return ONLY a valid JSON object with exactly 4 top-level keys: \"zh\", \"en\", \"ja\", \"ko\".",
-    "4. Each locale value must match: { \"tldr\": string (1-2 concise sentences), \"keyPoints\": string[] (3-4 crisp bullet points), \"readingNote\": string (1 short sentence on who/why to read) }.",
+    '你刚认真读完下面这篇博客。请以一位独立、敏锐、有自己判断的读者身份，分别用中文（zh）、英文（en）、日文（ja）、韩文（ko）写下你的读后笔记，以 JSON 对象 {"zh": "...", "en": "...", "ja": "...", "ko": "..."} 返回（每个值都是自由格式的 Markdown）。',
+    "",
+    "只需要记住四件事：",
+    "1. 像真人在和朋友聊这篇文章，有体温、有自己的观点；不要写“作者指出”“本文探讨了”“适合……阅读”这类语文阅读理解或客服腔。",
+    "2. 形式、篇幅、结构完全由你按文章本身的气质自由决定，不需要套固定模板、不需要硬凑要点编号。",
+    "3. 抓住文章真正立住的核心概念和洞察，同时也坦诚说出你的保留意见——哪里论证偏急、立论单薄、或者还有没想透的盲区，直接说出来，不必客套，也不要写成呆板的“优点/缺点”对照表。",
+    "4. 四种语言各自用母语者的自然语感独立表达，不要像生硬翻译。",
   ].join("\n");
 
-  const sampledBody = buildContextExcerpt(post.plainBody, 14000);
+  const sampledBody = buildContextExcerpt(post.plainBody, 16000);
   const userPrompt = [
-    `Title: ${post.title}`,
-    post.excerpt ? `Excerpt: ${post.excerpt}` : "",
-    `Type: ${post.postType}`,
-    "--- SOURCE TEXT ---",
+    `标题：${post.title}`,
+    post.excerpt ? `引言：${post.excerpt}` : "",
+    "",
     sampledBody,
   ]
-    .filter(Boolean)
+    .filter((line, idx) => idx === 2 || Boolean(line))
     .join("\n");
 
   const headers: Record<string, string> = {
@@ -241,22 +224,28 @@ async function generateFourLanguageSummary(
     Authorization: `Bearer ${config.apiKey}`,
   };
   if (config.baseUrl.includes("opencode.ai")) {
-    headers["x-opencode-session"] = `stillwater-summary-${post.slug}`;
+    headers["x-opencode-session"] = `stillwater-notes-${post.slug}`;
+  }
+
+  const payload: Record<string, unknown> = {
+    model: config.model,
+    temperature: 0.7,
+    response_format: { type: "json_object" },
+    messages: [
+      { role: "system", content: systemPrompt },
+      { role: "user", content: userPrompt },
+    ],
+  };
+
+  if (config.reasoningEffort) {
+    payload.reasoning_effort = config.reasoningEffort;
   }
 
   const response = await fetch(`${config.baseUrl}/chat/completions`, {
     method: "POST",
-    signal: AbortSignal.timeout(90_000),
+    signal: AbortSignal.timeout(180_000),
     headers,
-    body: JSON.stringify({
-      model: config.model,
-      temperature: 0.2,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt },
-      ],
-    }),
+    body: JSON.stringify(payload),
   });
 
   if (!response.ok) {
@@ -279,13 +268,13 @@ async function generateFourLanguageSummary(
     throw new Error("Could not parse JSON object from model response");
   }
 
-  const locales = {} as Record<SummaryLocale, LocalizedAiSummary>;
+  const locales = {} as Record<SummaryLocale, string>;
   for (const loc of SUMMARY_LOCALES) {
-    const block = normalizeLocaleBlock(parsed[loc]);
-    if (!block) {
-      throw new Error(`Missing or invalid "${loc}" summary block`);
+    const raw = parsed[loc];
+    if (typeof raw !== "string" || raw.trim().length < 20) {
+      throw new Error(`Missing or invalid "${loc}" reader note`);
     }
-    locales[loc] = block;
+    locales[loc] = raw.trim();
   }
 
   return locales;
@@ -305,7 +294,7 @@ async function main() {
   const config = resolveProvider();
   if (!config) {
     console.log(
-      "[stillwater:ai] No AI credentials configured (OPENCODE_API_KEY / AI_SUMMARY_API_KEY / CLOUDFLARE_AI_API_TOKEN). Skipping summary generation.",
+      "[stillwater:ai] No AI credentials configured (OPENCODE_API_KEY / AI_SUMMARY_API_KEY / CLOUDFLARE_AI_API_TOKEN). Skipping reader notes generation.",
     );
     return;
   }
@@ -356,7 +345,7 @@ async function main() {
         .slice(0, 16);
 
       const existing = cache[slug];
-      if (!force && existing?.contentHash === contentHash && hasAllLocales(existing)) {
+      if (!force && existing?.contentHash === contentHash && hasValidV2Locales(existing)) {
         continue;
       }
 
@@ -373,7 +362,7 @@ async function main() {
 
   if (candidates.length === 0) {
     console.log(
-      `[stillwater:ai] All published posts already have up-to-date 4-language summaries (${Object.keys(cache).length} cached).`,
+      `[stillwater:ai] All published posts already have up-to-date ${PROMPT_VERSION} reader notes (${Object.keys(cache).length} cached).`,
     );
     return;
   }
@@ -390,7 +379,7 @@ async function main() {
   const batch = candidates.slice(0, maxPerRun);
   const concurrency = Math.min(targetConcurrency, batch.length);
   console.log(
-    `[stillwater:ai] Generating 4-language summaries for ${batch.length}/${candidates.length} changed post(s) via ${config.provider} (${config.model}, concurrency=${concurrency})...`,
+    `[stillwater:ai] Generating ${PROMPT_VERSION} 4-language reader notes for ${batch.length}/${candidates.length} post(s) via ${config.provider} (${config.model}, effort=${config.reasoningEffort ?? "default"}, concurrency=${concurrency})...`,
   );
 
   let updated = 0;
@@ -403,11 +392,15 @@ async function main() {
         let lastErr: unknown;
         for (let attempt = 1; attempt <= 2; attempt += 1) {
           try {
-            const locales = await generateFourLanguageSummary(config, post);
+            const locales = await generateFourLanguageNotes(config, post);
             cache[post.slug] = {
               contentHash: post.contentHash,
+              promptVersion: PROMPT_VERSION,
               provider: config.provider,
               model: config.model,
+              ...(config.reasoningEffort
+                ? { reasoningEffort: config.reasoningEffort }
+                : {}),
               generatedAt: new Date().toISOString(),
               locales,
             };
@@ -444,7 +437,7 @@ async function main() {
       "utf-8",
     );
     console.log(
-      `[stillwater:ai] Saved ${updated} updated summary record(s) to src/ai-summaries.json`,
+      `[stillwater:ai] Saved ${updated} updated reader note(s) to src/ai-summaries.json`,
     );
   }
 }

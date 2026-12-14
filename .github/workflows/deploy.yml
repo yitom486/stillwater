@@ -51,15 +51,15 @@ jobs:
             echo "unchanged=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Restore AI summaries cache
+      - name: Restore AI reader notes cache
         if: steps.guides.outputs.unchanged != 'true'
         uses: actions/cache@v4
         with:
           path: src/ai-summaries.json
-          key: stillwater-ai-summaries-${{ hashFiles('content/**/*.md', 'content/**/*.mdx', 'content/**/*.html') }}-${{ github.run_id }}
+          key: stillwater-ai-notes-v2-${{ hashFiles('content/**/*.md', 'content/**/*.mdx', 'content/**/*.html') }}-${{ github.run_id }}
           restore-keys: |
-            stillwater-ai-summaries-${{ hashFiles('content/**/*.md', 'content/**/*.mdx', 'content/**/*.html') }}-
-            stillwater-ai-summaries-
+            stillwater-ai-notes-v2-${{ hashFiles('content/**/*.md', 'content/**/*.mdx', 'content/**/*.html') }}-
+            stillwater-ai-notes-v2-
 
       - name: Generate incremental 4-language AI summaries (non-blocking)
         if: steps.guides.outputs.unchanged != 'true'

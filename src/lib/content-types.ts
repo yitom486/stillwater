@@ -16,18 +16,14 @@ export type PostSortOrder =
 
 export type SummaryLocale = "zh" | "en" | "ja" | "ko";
 
-export interface LocalizedAiSummary {
-  tldr: string;
-  keyPoints: string[];
-  readingNote?: string;
-}
-
 export interface PostAiSummary {
   contentHash: string;
+  promptVersion?: string;
   provider: string;
   model: string;
+  reasoningEffort?: string;
   generatedAt: string;
-  locales: Record<SummaryLocale, LocalizedAiSummary>;
+  locales: Record<SummaryLocale, string>;
 }
 
 export interface TocHeading {
