@@ -214,13 +214,18 @@ async function generateFourLanguageSummary(
     .filter(Boolean)
     .join("\n");
 
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${config.apiKey}`,
+  };
+  if (config.baseUrl.includes("opencode.ai")) {
+    headers["x-opencode-session"] = `stillwater-summary-${post.slug}`;
+  }
+
   const response = await fetch(`${config.baseUrl}/chat/completions`, {
     method: "POST",
     signal: AbortSignal.timeout(45_000),
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${config.apiKey}`,
-    },
+    headers,
     body: JSON.stringify({
       model: config.model,
       temperature: 0.2,
