@@ -8,6 +8,17 @@ on:
   schedule:
     - cron: '23 2,14 * * *'
   workflow_dispatch:
+    inputs:
+      ai_summary_slug:
+        description: "Optional single post slug to regenerate AI summary"
+        required: false
+        type: string
+        default: ""
+      ai_summary_force:
+        description: "Force regenerate AI summary for matched post(s)"
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: stillwater-deploy
@@ -71,10 +82,19 @@ jobs:
           CLOUDFLARE_AI_API_TOKEN: ${{ secrets.CLOUDFLARE_AI_API_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          INPUT_AI_SLUG: ${{ inputs.ai_summary_slug }}
+          INPUT_AI_FORCE: ${{ inputs.ai_summary_force }}
         shell: bash
         run: |
           before_sha="$(sha256sum src/ai-summaries.json | awk '{print $1}')"
-          bun run ai:summaries
+          ai_args=()
+          if [[ -n "$INPUT_AI_SLUG" ]]; then
+            ai_args+=("--slug=${INPUT_AI_SLUG}")
+          fi
+          if [[ "$INPUT_AI_FORCE" == "true" ]]; then
+            ai_args+=("--force")
+          fi
+          bun run ai:summaries "${ai_args[@]}"
           after_sha="$(sha256sum src/ai-summaries.json | awk '{print $1}')"
           if [[ "$after_sha" != "$before_sha" ]]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
