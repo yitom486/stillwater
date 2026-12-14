@@ -49,6 +49,8 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Sync public project guides
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bun run guides:sync
 
       - name: Compare published guide content

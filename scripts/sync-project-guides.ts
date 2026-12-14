@@ -9,7 +9,18 @@ const local = process.argv[2] === "--local";
 const roots = new Map(process.argv.slice(3).map((dir) => [basename(dir), dir]));
 
 async function download(url: string, optional = false) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+  const headers: Record<string, string> = {
+    "User-Agent": "stillwater-guides-sync",
+  };
+  const ghToken = process.env.GITHUB_TOKEN?.trim();
+  if (ghToken && url.startsWith("https://api.github.com/")) {
+    headers.Authorization = `Bearer ${ghToken}`;
+    headers.Accept = "application/vnd.github+json";
+  }
+  const response = await fetch(url, {
+    headers,
+    signal: AbortSignal.timeout(30_000),
+  });
   if (optional && response.status === 404) return undefined;
   if (!response.ok) throw new Error(`${url} returned ${response.status}`);
   return response.text();

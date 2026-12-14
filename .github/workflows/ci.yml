@@ -28,6 +28,8 @@ jobs:
         run: bun test scripts/project-guide.test.ts
 
       - name: Sync public project guides
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bun run guides:sync
 
       - name: Build content and Worker bundle
