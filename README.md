@@ -10,7 +10,17 @@
 - **轻量动态数据**：Cloudflare D1（文章浏览量、点赞数）
 - **内容与权限**：GitHub 内容仓库（沿用 `.content-contract.json` v1 显式 `slug` 规范），构建期编译，无后台登录与用户系统
 
+## 发布规则
+
+- 只有显式标记 `status: published`、到达发布时间且专栏未隐藏的内容才会进入公开构建和 AI 导读候选。省略状态默认为草稿。状态仅接受 `draft` 和 `published`，非法值和无效日期会中止构建。
+- `published_at` 优先于 `date`。没有时区的日期按北京时间解析，可写 `2026-12-01`、`2026-12-01 09:00:00` 或 `2026-12-01T09:00:00+08:00`。未填写日期时取当前路径最早的 Git 提交时间，无历史时使用文件修改时间。
+- `content-updated` 部署使用通知携带的提交 SHA，拉取完整内容历史。每小时第 23 分钟检查 `/next-publication.txt`（下次发布时间的 Unix 秒数，`0` 表示暂无计划）。到期后才触发重新构建，实际公开时间取决于 Actions 排队和部署耗时。首次启用需先正常部署一次。
+- 首页和搜索使用公开摘要。正文和 MDX 按文章加载。隐藏后重新构建可以从新产物中移除内容，无法撤回已经下载的副本。公开 Git 仓库里的源文件仍然可见。
+- 旧地址 `/resume` 暂时跳转至 `/about`。
+
 ## 本地开发（零 Docker）
+
+建议使用 Bun 1.4.5 和 Node.js 22，与 CI 保持一致。
 
 ```bash
 bun install
@@ -27,8 +37,10 @@ CONTENT_DIR=/path/to/your-content-repo bun run dev
 
 ```bash
 bun run content:build      # 校验并编译内容仓库
-bun run typecheck          # TypeScript 类型检查
+bun test scripts           # 发布规则、构建隔离和文档测试
 bun run build              # 生产构建（产出到 .cloudflare/output）
+bun run typecheck          # 首次构建生成路由类型后执行
+node scripts/check-build.mjs  # 本地检查生产产物的页面、媒体和导出
 bun run preview            # 本地预览构建后的 Worker
 bun run deploy             # 使用 cf CLI 部署到 Cloudflare Workers
 ```

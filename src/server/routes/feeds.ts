@@ -1,3 +1,6 @@
+import { toPortableMarkdown } from "@/lib/markdown/export";
+import { stripLeadingMarkdownHeading } from "@/lib/markdown/leading-heading";
+import { loadPostBody } from "@/lib/post-body";
 import { Hono } from "hono";
 import { getAllPublishedPosts, getCategories } from "@/lib/content";
 import { PRODUCTS } from "@/config/products";
@@ -124,14 +127,15 @@ ${body}
       "Cache-Control": "public, max-age=300",
     });
   })
-  .get("/llms-full.txt", (c) => {
+  .get("/llms-full.txt", async (c) => {
     const baseUrl = getSiteUrl(c.env);
     const posts = getAllPublishedPosts();
 
-    const sections = posts.map(
-      (post) =>
-        `# ${post.title}\n\nURL: ${baseUrl}/posts/${post.postType}/${post.slug}\n\n${post.rawContent}`,
-    );
+    const sections = await Promise.all(posts.map(async (post) => {
+      const { rawContent } = await loadPostBody(post.slug);
+      const body = post.usesMdxModule ? toPortableMarkdown(rawContent) : rawContent;
+      return `# ${post.title}\n\nURL: ${baseUrl}/posts/${post.postType}/${post.slug}\n\n${stripLeadingMarkdownHeading(body)}`;
+    }));
 
     return c.text(sections.join("\n\n---\n\n"), 200, {
       "Content-Type": "text/plain; charset=utf-8",

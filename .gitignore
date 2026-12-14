@@ -13,3 +13,4 @@ public/content-html/
 public/project-guides.sha256
 worker-configuration.d.ts
 *.log
+public/next-publication.txt

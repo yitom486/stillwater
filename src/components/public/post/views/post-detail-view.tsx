@@ -1,3 +1,7 @@
+import { useMemo } from "react";
+import { docsMarkdownExtensions } from "@tanstack/markdown/extensions/docs";
+import { parseMarkdown } from "@tanstack/markdown/parser";
+import { stripLeadingMarkdownHeading } from "@/lib/markdown/leading-heading";
 import { ArrowLeft, ArrowRight, BookOpen } from "lucide-react";
 import Image from "@/components/compat/app-image";
 import Link from "@/components/compat/app-link";
@@ -22,13 +26,13 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { getSeriesNeighbors, sortSeriesPosts } from "@/lib/article-series";
 import { getPostsByType } from "@/lib/content";
-import type { ContentPost } from "@/lib/content-types";
+import type { PostDetail } from "@/lib/content-types";
 import { getSafeImageUrl, getThumbnailUrl } from "@/lib/media-utils";
 import { routes } from "@/lib/routes";
 import { useSiteLocale } from "@/lib/site-i18n";
 
 interface PostDetailViewProps {
-  post: ContentPost;
+  post: PostDetail;
 }
 
 export function PostDetailView({ post }: PostDetailViewProps) {
@@ -40,6 +44,11 @@ export function PostDetailView({ post }: PostDetailViewProps) {
     : getSafeImageUrl(post.coverMedia, "xlarge") ||
       getThumbnailUrl(post.coverMediaId, "xlarge");
   const toc = post.headings;
+  const document = useMemo(() => post.usesMdxModule ? null :
+    parseMarkdown(stripLeadingMarkdownHeading(post.rawContent), {
+      extensions: docsMarkdownExtensions(),
+      allowHtml: true,
+    }), [post.rawContent, post.usesMdxModule]);
   const category = post.category;
 
   const seriesPosts = sortSeriesPosts(
@@ -218,7 +227,7 @@ export function PostDetailView({ post }: PostDetailViewProps) {
               <PostContent
                 slug={post.slug}
                 usesMdxModule={post.usesMdxModule}
-                tanstackDocument={post.document}
+                tanstackDocument={document}
               />
 
               {(previous || next) && (

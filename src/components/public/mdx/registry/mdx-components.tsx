@@ -393,6 +393,17 @@ export function createMdxComponents(
     };
   };
 
+  // Legacy posts use asChild. Forward the existing button to Base UI's
+  // render prop so SSR and the browser produce a single button.
+  function dialogProps({ asChild, children, ...props }: {
+    asChild?: boolean;
+    children?: React.ReactNode;
+  }) {
+    return asChild && React.isValidElement(children)
+      ? { ...props, render: children }
+      : { ...props, children };
+  }
+
   return {
     // 代码块：直接映射到 CodeBlock（内部处理 Mermaid 判断）
     pre: CodeBlock,
@@ -434,13 +445,13 @@ export function createMdxComponents(
     CardContent: CardContent as React.ComponentType,
     CardFooter: CardFooter as React.ComponentType,
     Dialog: Dialog as React.ComponentType,
-    DialogTrigger: DialogTrigger as React.ComponentType,
+    DialogTrigger: (props) => <DialogTrigger {...dialogProps(props)} />,
     DialogContent: DialogContent as React.ComponentType,
     DialogHeader: DialogHeader as React.ComponentType,
     DialogTitle: DialogTitle as React.ComponentType,
     DialogDescription: DialogDescription as React.ComponentType,
     DialogFooter: DialogFooter as React.ComponentType,
-    DialogClose: DialogClose as React.ComponentType,
+    DialogClose: (props) => <DialogClose {...dialogProps(props)} />,
     DotPattern: DotPattern as React.ComponentType,
     Progress: Progress as React.ComponentType,
     Separator: Separator as React.ComponentType,

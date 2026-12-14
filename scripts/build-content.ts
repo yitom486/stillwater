@@ -10,7 +10,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
-import matter from "gray-matter";
+import { stripLeadingMarkdownHeading } from "../src/lib/markdown/leading-heading";
+import { parseSourceFile, publication, resolveContentRoot } from "./publication";
 import { compile } from "@mdx-js/mdx";
 import rehypeKatex from "rehype-katex";
 import remarkCjkFriendly from "remark-cjk-friendly";
@@ -28,9 +29,8 @@ import type {
   PostAiSummary,
   PostFormat,
   PostSortOrder,
-  PostStatus,
+  PostBody,
   PostType,
-  SearchDocument,
   TocHeading,
 } from "../src/lib/content-types";
 
@@ -51,19 +51,9 @@ const VALID_SORT_ORDERS = new Set<PostSortOrder>([
   "title_desc",
 ]);
 
-function resolveContentRoot(): string {
-  if (process.env.CONTENT_DIR) {
-    return path.resolve(process.env.CONTENT_DIR);
-  }
-  const siblingRepo = path.resolve("../blog-content");
-  if (existsSync(path.join(siblingRepo, "articles"))) {
-    return siblingRepo;
-  }
-  return path.resolve("content");
-}
-
 const contentRoot = resolveContentRoot();
 const generatedDir = path.resolve("src/content-generated");
+const generatedBodyDir = path.join(generatedDir, "bodies");
 const generatedMdxDir = path.join(generatedDir, "mdx");
 const publicMediaDir = path.resolve("public/content-media");
 const publicHtmlDir = path.resolve("public/content-html");
@@ -96,26 +86,6 @@ function isContentFile(relPosix: string): boolean {
   if (ext !== ".md" && ext !== ".mdx" && ext !== ".html") return false;
   const stem = path.posix.basename(relPosix, ext).toUpperCase();
   return !IGNORED_DOCS.has(stem);
-}
-
-function parseSourceFile(rawText: string, isHtml: boolean): { meta: Record<string, unknown>; body: string } {
-  if (isHtml) {
-    // Support HTML-comment wrapped frontmatter so standalone .html opens cleanly in any browser:
-    // <!--\n---\ntitle: ...\nslug: ...\n---\n-->
-    const commentFm = rawText.match(/^\uFEFF?\s*<!--\s*\r?\n(---[\s\S]*?\r?\n---)\s*\r?\n?-->\s*/);
-    if (commentFm?.[1]) {
-      const parsed = matter(commentFm[1]);
-      return {
-        meta: (parsed.data ?? {}) as Record<string, unknown>,
-        body: rawText.slice(commentFm[0].length).trim(),
-      };
-    }
-  }
-  const parsed = matter(rawText);
-  return {
-    meta: (parsed.data ?? {}) as Record<string, unknown>,
-    body: parsed.content.trim(),
-  };
 }
 
 function extractHtmlTitle(html: string): string | null {
@@ -413,6 +383,8 @@ function copyRelativeAsset(sourceFileRel: string, rawAssetPath: string): Content
     return null;
   }
 
+  // HTML links and image references must never copy another post as a static asset.
+  if (/\.(mdx?|html?)$/i.test(resolved)) return null;
   const bytes = readFileSync(resolved);
   const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 12);
   const ext = path.extname(resolved).toLowerCase();
@@ -461,63 +433,31 @@ function extractExcerpt(markdown: string, explicit?: unknown): string {
   return plain.length > 180 ? `${plain.slice(0, 177)}...` : plain;
 }
 
-function parseDateIso(value: unknown): string | null {
-  if (!value) return null;
-  if (value instanceof Date && !Number.isNaN(value.getTime())) {
-    return value.toISOString();
-  }
-  if (typeof value === "string" && value.trim()) {
-    const parsed = new Date(value);
-    if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
-  }
-  return null;
-}
-
-function readGitDates(relPosix: string): { createdAt: string; updatedAt: string } {
-  const now = new Date().toISOString();
-  try {
-    const out = execFileSync(
-      "git",
-      ["-C", contentRoot, "log", "--format=%cI", "--", relPosix],
-      { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
-    )
-      .trim()
-      .split(/\r?\n/)
-      .filter(Boolean);
-    if (out.length > 0) {
-      return {
-        updatedAt: out[0] ?? now,
-        createdAt: out[out.length - 1] ?? now,
-      };
+function readGitDates() {
+  const history = new Map<string, { createdAt: string; updatedAt: string }>();
+  if (!existsSync(path.join(contentRoot, ".git"))) return history;
+  // One walk for every article, including Chinese paths. A rename starts a new
+  // path history, matching the old log -- <path> behaviour.
+  const log = execFileSync("git", [
+    "-C", contentRoot, "-c", "core.quotepath=false", "log", "--no-renames",
+    "--format=DATE:%cI", "--name-only", "--", "articles", "ideas",
+  ], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  let time = "";
+  for (const line of log.split(/\r?\n/)) {
+    if (line.startsWith("DATE:")) time = line.slice(5);
+    else if (line && time) {
+      const current = history.get(line);
+      if (current) current.createdAt = time;
+      else history.set(line, { createdAt: time, updatedAt: time });
     }
-  } catch {
-    // Fallback when contentRoot is not a git repo.
   }
-  const stat = statSync(path.join(contentRoot, relPosix));
-  const mtime = stat.mtime.toISOString();
-  return { createdAt: mtime, updatedAt: mtime };
+  return history;
 }
 
 function containsMathSyntax(source: string): boolean {
   const withoutFenced = source.replace(/```[\s\S]*?```/g, "");
   const withoutInline = withoutFenced.replace(/`[^`\n]*`/g, "");
   return /\$\$[\s\S]+?\$\$|\$(?!\s)(?:\\.|[^$\\\n])+(?<!\s)\$/.test(withoutInline);
-}
-
-function stripLeadingMarkdownHeading(source: string): string {
-  const lines = source.split(/\r?\n/);
-  let index = 0;
-  while (index < lines.length && lines[index]?.trim() === "") {
-    index += 1;
-  }
-  if (/^#\s+/.test(lines[index] ?? "")) {
-    index += 1;
-    while (index < lines.length && lines[index]?.trim() === "") {
-      index += 1;
-    }
-    return lines.slice(index).join("\n");
-  }
-  return source;
 }
 
 function convertHtmlStyleToJsx(mdx: string): string {
@@ -712,13 +652,29 @@ async function buildContent() {
     process.exit(1);
   }
 
+  // Apply visibility before any public side effects, including assets and MDX.
+  const now = Date.now();
+  let nextPublication = Infinity;
+  const dates = new Map<string, string | null>();
+  const visibleEntries = parsedEntries.filter((entry) => {
+    const index = indexMap.get(`${entry.postType}/${entry.categoryDir}`)!;
+    if (index.meta.hidden) return false;
+    if (entry.isIndex) return true;
+    const state = publication(entry.meta, entry.rel, now);
+    if (state.scheduled) nextPublication = Math.min(nextPublication, Date.parse(state.date!));
+    dates.set(entry.rel, state.date);
+    return state.visible;
+  });
+
+  rmSync(generatedBodyDir, { recursive: true, force: true });
+  mkdirSync(generatedBodyDir, { recursive: true });
   rmSync(publicMediaDir, { recursive: true, force: true });
   rmSync(publicHtmlDir, { recursive: true, force: true });
   rmSync(generatedMdxDir, { recursive: true, force: true });
   mkdirSync(generatedMdxDir, { recursive: true });
 
   const sourceToUrl = new Map<string, string>();
-  for (const entry of parsedEntries) {
+  for (const entry of visibleEntries) {
     const slug = String(entry.meta.slug);
     sourceToUrl.set(
       entry.rel,
@@ -729,7 +685,7 @@ async function buildContent() {
   }
 
   const categoriesByKey = new Map<string, ContentCategory>();
-  for (const entry of parsedEntries) {
+  for (const entry of visibleEntries) {
     if (!entry.isIndex) continue;
     const slug = String(entry.meta.slug);
     const rawSort = typeof entry.meta.post_sort === "string" ? entry.meta.post_sort : "published_at_desc";
@@ -753,7 +709,6 @@ async function buildContent() {
 
     const sortOrderRaw = entry.meta.order ?? entry.meta.sort;
     const sortOrder = typeof sortOrderRaw === "number" ? sortOrderRaw : 99;
-    const isActive = !Boolean(entry.meta.hidden);
 
     categoriesByKey.set(`${entry.postType}/${entry.categoryDir}`, {
       id: `${entry.postType}:${slug}`,
@@ -764,7 +719,7 @@ async function buildContent() {
           ? entry.meta.title.trim()
           : entry.categoryDir,
       excerpt: extractExcerpt(entry.body, entry.meta.excerpt ?? entry.meta.summary),
-      description: stripLeadingMarkdownHeading(entry.body),
+      description: stripLeadingMarkdownHeading(rewriteMarkdownLinksAndImages(entry.body, entry.rel, sourceToUrl)),
       iconPreset,
       icon,
       coverMedia,
@@ -774,24 +729,21 @@ async function buildContent() {
       isFeatured:
         entry.meta.featured !== undefined || entry.meta.is_featured !== undefined
           ? Boolean(entry.meta.featured ?? entry.meta.is_featured)
-          : isActive,
-      isActive,
+          : true,
+      isActive: true,
       postCount: 0,
       sourceDir: `${entry.postType}/${entry.categoryDir}`,
     });
   }
 
+  const history = readGitDates();
   const posts: ContentPost[] = [];
-  const mdxModuleSlugs: string[] = [];
+  let mdxCount = 0;
 
-  for (const entry of parsedEntries) {
+  for (const entry of visibleEntries) {
     if (entry.isIndex) continue;
     const category = categoriesByKey.get(`${entry.postType}/${entry.categoryDir}`)!;
     const slug = String(entry.meta.slug);
-    const rawStatus = typeof entry.meta.status === "string" ? entry.meta.status.toLowerCase() : "published";
-    const status: PostStatus =
-      rawStatus === "draft" || rawStatus === "archived" ? rawStatus : "published";
-
     const isHtmlFile = entry.fileName.toLowerCase().endsWith(".html");
     const isMdxFile = entry.fileName.toLowerCase().endsWith(".mdx");
     const enableJsx = !isHtmlFile && (Boolean(entry.meta.enable_jsx) || isMdxFile);
@@ -799,7 +751,6 @@ async function buildContent() {
     let htmlUrl: string | null = null;
     let htmlRenderMode: HtmlRenderMode | null = null;
     let rewrittenMarkdown = "";
-    let document = parseMarkdown("", { extensions: articleExtensions, allowHtml: true });
     let headings: TocHeading[] = [];
     let usesMdxModule = false;
 
@@ -807,35 +758,25 @@ async function buildContent() {
       const rawMode = typeof entry.meta.render_mode === "string" ? entry.meta.render_mode.toLowerCase() : "immersive";
       htmlRenderMode = rawMode === "fullpage" ? "fullpage" : "immersive";
       const processedHtml = processHtmlDocument(entry.body, entry.rel, slug, sourceToUrl);
-      if (status === "published") {
-        mkdirSync(publicHtmlDir, { recursive: true });
-        writeFileSync(path.join(publicHtmlDir, `${slug}.html`), processedHtml, "utf8");
-        htmlUrl = `/content-html/${slug}.html`;
-      }
+      mkdirSync(publicHtmlDir, { recursive: true });
+      writeFileSync(path.join(publicHtmlDir, `${slug}.html`), processedHtml, "utf8");
+      htmlUrl = `/content-html/${slug}.html`;
       headings = extractHtmlHeadings(entry.body);
       rewrittenMarkdown = extractHtmlPlainText(entry.body);
     } else {
       rewrittenMarkdown = rewriteMarkdownLinksAndImages(entry.body, entry.rel, sourceToUrl);
-      const parsedDoc = parseMarkdown(rewrittenMarkdown, {
+      const markdownBody = stripLeadingMarkdownHeading(rewrittenMarkdown);
+      const parsedDoc = parseMarkdown(markdownBody, {
         extensions: articleExtensions,
         allowHtml: true,
       });
-
-      const firstChild = parsedDoc.children[0];
-      const shouldStripLeadingH1 = firstChild?.type === "heading" && firstChild.depth === 1;
-      document = shouldStripLeadingH1
-        ? { ...parsedDoc, children: parsedDoc.children.slice(1) }
-        : parsedDoc;
-      const removedId = shouldStripLeadingH1 && firstChild?.type === "heading" ? firstChild.id : undefined;
-
-      headings = (document.headings ?? [])
-        .filter((h) => !shouldStripLeadingH1 || h.id !== removedId)
+      headings = (parsedDoc.headings ?? [])
         .map((h) => ({ id: h.id, title: h.text, level: h.level }));
 
       const needsMdxModule = enableJsx || containsMathSyntax(rewrittenMarkdown);
-      if (needsMdxModule && status === "published") {
+      if (needsMdxModule) {
         try {
-          const prepared = convertHtmlStyleToJsx(stripLeadingMarkdownHeading(rewrittenMarkdown));
+          const prepared = convertHtmlStyleToJsx(markdownBody);
           const compiled = await compile(prepared, {
             outputFormat: "program",
             jsxImportSource: "react",
@@ -849,18 +790,19 @@ async function buildContent() {
           });
           const fileBody = `// @ts-nocheck\n${String(compiled)}`;
           writeFileSync(path.join(generatedMdxDir, `${slug}.js`), fileBody, "utf8");
-          mdxModuleSlugs.push(slug);
+          mdxCount++;
           usesMdxModule = true;
         } catch (err) {
-          console.warn(`[stillwater] MDX compile fallback for ${entry.rel}:`, (err as Error).message);
+          throw new Error(`MDX compile failed for ${entry.rel}: ${(err as Error).message}`, { cause: err });
         }
       }
     }
 
     const format: PostFormat = isHtmlFile ? "html" : usesMdxModule ? "mdx" : "markdown";
 
-    const rawTags = Array.isArray(entry.meta.tags)
-      ? entry.meta.tags
+    const tagList = typeof entry.meta.tags === "string" ? entry.meta.tags.split(",") : entry.meta.tags;
+    const rawTags = Array.isArray(tagList)
+      ? tagList
           .filter((t): t is string => typeof t === "string" && t.trim().length > 0)
           .map((t) => t.trim())
       : [];
@@ -885,11 +827,19 @@ async function buildContent() {
         : (isHtmlFile ? extractHtmlTitle(entry.body) : null) ||
           path.posix.basename(entry.fileName, path.posix.extname(entry.fileName));
 
-    const gitDates = readGitDates(entry.rel);
-    const publishedAt =
-      parseDateIso(entry.meta.published_at ?? entry.meta.date) ?? gitDates.createdAt;
-
-    const excerpt = extractExcerpt(rewrittenMarkdown, entry.meta.excerpt ?? entry.meta.summary);
+    const gitDates = history.get(entry.rel) ?? (() => {
+      const mtime = statSync(path.join(contentRoot, entry.rel)).mtime.toISOString();
+      return { createdAt: mtime, updatedAt: mtime };
+    })();
+    const publishedAt = dates.get(entry.rel) ?? gitDates.createdAt;
+    const excerpt = extractExcerpt(rewrittenMarkdown, entry.meta.excerpt ?? entry.meta.summary ?? entry.meta.description);
+    const body: PostBody = {
+      rawContent: rewrittenMarkdown,
+      headings,
+      aiSummary: entry.meta.ai_summary === false || entry.meta.aiSummary === false
+        ? null : aiSummariesMap[slug] ?? null,
+    };
+    writeFileSync(path.join(generatedBodyDir, `${slug}.json`), JSON.stringify(body), "utf8");
 
     posts.push({
       id: `${entry.postType}:${slug}`,
@@ -902,7 +852,7 @@ async function buildContent() {
         typeof entry.meta.meta_description === "string" ? entry.meta.meta_description : excerpt,
       metaKeywords:
         typeof entry.meta.meta_keywords === "string" ? entry.meta.meta_keywords : rawTags.join(", "),
-      status,
+      status: "published",
       format,
       htmlRenderMode,
       htmlUrl,
@@ -919,18 +869,8 @@ async function buildContent() {
       coverMedia,
       coverMediaId: coverMedia?.id ?? null,
       readingTime: estimateReadingTime(rewrittenMarkdown),
-      headings,
-      toc: headings,
-      rawContent: rewrittenMarkdown,
-      contentMdx: rewrittenMarkdown,
-      document,
-      aiSummary: aiSummariesMap[slug] ?? null,
-      sourcePath: entry.rel,
     });
-
-    if (status === "published" && category.isActive) {
-      category.postCount += 1;
-    }
+    category.postCount += 1;
   }
 
   posts.sort((a, b) => {
@@ -943,54 +883,28 @@ async function buildContent() {
     (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name),
   );
 
-  const publishedPosts = posts.filter((p) => p.status === "published" && p.category.isActive);
-  const searchIndex: SearchDocument[] = publishedPosts.map((p) => ({
-    postType: p.postType,
-    slug: p.slug,
-    title: p.title,
-    excerpt: p.excerpt,
-    categoryName: p.categoryName,
-    categorySlug: p.categorySlug,
-    tags: p.tags.map((t) => t.name),
-    publishedAt: p.publishedAt,
-  }));
-
   const dataModule = `// AUTO-GENERATED by scripts/build-content.ts — DO NOT EDIT.
-import type { ContentCategory, ContentPost, SearchDocument } from "@/lib/content-types";
+import type { ContentCategory, ContentPost } from "@/lib/content-types";
 
 export const CONTENT_CATEGORIES = ${JSON.stringify(categories, null, 2)} as ContentCategory[];
 
-export const CONTENT_POSTS = ${JSON.stringify(posts, null, 2)} as unknown as ContentPost[];
-
-export const SEARCH_INDEX = ${JSON.stringify(searchIndex, null, 2)} as SearchDocument[];
+const summaries: Omit<ContentPost, "category">[] = ${JSON.stringify(posts.map(({ category, ...post }) => post), null, 2)};
+const categoriesById = new Map(CONTENT_CATEGORIES.map(category => [category.id, category]));
+export const CONTENT_POSTS: ContentPost[] = summaries.map(post => ({
+  ...post,
+  category: categoriesById.get(post.postType + ":" + post.categorySlug)!,
+}));
 `;
 
   writeFileSync(path.join(generatedDir, "data.ts"), dataModule, "utf8");
 
-  const mdxImports = mdxModuleSlugs
-    .map((slug, idx) => `// @ts-expect-error generated compiled MDX module\nimport Mdx_${idx} from "./mdx/${slug}.js";`)
-    .join("\n");
-  const mdxEntries = mdxModuleSlugs
-    .map((slug, idx) => `  ${JSON.stringify(slug)}: Mdx_${idx},`)
-    .join("\n");
-  const mdxRegistryModule = `// AUTO-GENERATED by scripts/build-content.ts — DO NOT EDIT.
-import type { ComponentType } from "react";
-${mdxImports}
+  mkdirSync("public", { recursive: true });
+  writeFileSync("public/next-publication.txt", Number.isFinite(nextPublication)
+    ? String(Math.ceil(nextPublication / 1000)) : "0", "utf8");
 
-export type CompiledMdxComponent = ComponentType<{
-  components?: Record<string, ComponentType<any> | string>;
-}>;
-
-export const MDX_REGISTRY: Record<string, CompiledMdxComponent> = {
-${mdxEntries}
-};
-`;
-
-  writeFileSync(path.join(generatedDir, "mdx-registry.ts"), mdxRegistryModule, "utf8");
-
-  const htmlCount = publishedPosts.filter((p) => p.format === "html").length;
+  const htmlCount = posts.filter((p) => p.format === "html").length;
   console.log(
-    `[stillwater] Built ${publishedPosts.length} published posts (${mdxModuleSlugs.length} MDX/math, ${htmlCount} HTML) across ${categories.filter((c) => c.isActive).length} active categories from ${contentRoot}`,
+    `[stillwater] Built ${posts.length} published posts (${mdxCount} MDX/math, ${htmlCount} HTML) across ${categories.length} active categories from ${contentRoot}`,
   );
 }
 

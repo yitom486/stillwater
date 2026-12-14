@@ -16,13 +16,13 @@ import {
 } from "@/components/ui/sheet";
 import { getSeriesNeighbors, sortSeriesPosts } from "@/lib/article-series";
 import { getPostsByType } from "@/lib/content";
-import type { ContentPost } from "@/lib/content-types";
+import type { PostDetail } from "@/lib/content-types";
 import { routes } from "@/lib/routes";
 import { useSiteLocale } from "@/lib/site-i18n";
 import { cn } from "@/lib/utils";
 
 interface HtmlPostViewProps {
-  post: ContentPost;
+  post: PostDetail;
 }
 
 export function HtmlPostView({ post }: HtmlPostViewProps) {

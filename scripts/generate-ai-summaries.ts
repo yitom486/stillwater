@@ -6,7 +6,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
-import matter from "gray-matter";
+import { parseSourceFile, publication, resolveContentRoot } from "./publication";
 import type {
   PostAiSummary,
   PostType,
@@ -31,17 +31,6 @@ interface ProviderConfig {
   apiKey: string;
   model: string;
   reasoningEffort?: string;
-}
-
-function resolveContentRoot(): string {
-  if (process.env.CONTENT_DIR) {
-    return path.resolve(process.env.CONTENT_DIR);
-  }
-  const siblingRepo = path.resolve("../blog-content");
-  if (existsSync(path.join(siblingRepo, "articles"))) {
-    return siblingRepo;
-  }
-  return path.resolve("content");
 }
 
 function resolveProvider(): ProviderConfig | null {
@@ -84,29 +73,6 @@ function resolveProvider(): ProviderConfig | null {
   return null;
 }
 
-function parseSourceFile(
-  rawText: string,
-  isHtml: boolean,
-): { meta: Record<string, unknown>; body: string } {
-  if (isHtml) {
-    const commentFm = rawText.match(
-      /^\uFEFF?\s*<!--\s*\r?\n(---[\s\S]*?\r?\n---)\s*\r?\n?-->\s*/,
-    );
-    if (commentFm?.[1]) {
-      const parsed = matter(commentFm[1]);
-      return {
-        meta: (parsed.data ?? {}) as Record<string, unknown>,
-        body: rawText.slice(commentFm[0].length).trim(),
-      };
-    }
-  }
-  const parsed = matter(rawText);
-  return {
-    meta: (parsed.data ?? {}) as Record<string, unknown>,
-    body: parsed.content.trim(),
-  };
-}
-
 function stripToPlainText(text: string, isHtml: boolean): string {
   const cleaned = isHtml
     ? text
@@ -125,12 +91,7 @@ function stripToPlainText(text: string, isHtml: boolean): string {
 export function isCategoryHidden(categoryDir: string): boolean {
   const indexPath = path.join(categoryDir, "index.md");
   if (!existsSync(indexPath)) return false;
-  try {
-    const parsed = matter(readFileSync(indexPath, "utf-8"));
-    return Boolean((parsed.data as Record<string, unknown> | undefined)?.hidden);
-  } catch {
-    return false;
-  }
+  return Boolean(parseSourceFile(readFileSync(indexPath, "utf8"), false).meta.hidden);
 }
 
 export function walkContentFiles(dir: string, out: string[] = []): string[] {
@@ -327,6 +288,7 @@ async function main() {
       >)
     : {};
 
+  const now = Date.now();
   const activeSlugs = new Set<string>();
   const candidates: Array<{
     postType: PostType;
@@ -344,7 +306,9 @@ async function main() {
       const rawText = readFileSync(filePath, "utf-8");
       const { meta, body } = parseSourceFile(rawText, isHtml);
 
-      if (meta.status === "draft" || meta.status === "archived") continue;
+      if (path.relative(contentRoot, filePath).split(path.sep).length !== 3 ||
+          !existsSync(path.join(path.dirname(filePath), "index.md"))) continue;
+      if (!publication(meta, filePath, now).visible) continue;
       if (meta.ai_summary === false || meta.aiSummary === false) continue;
 
       const slug = typeof meta.slug === "string" ? meta.slug.trim() : "";
@@ -354,8 +318,8 @@ async function main() {
         typeof meta.title === "string" && meta.title.trim()
           ? meta.title.trim()
           : path.basename(filePath, path.extname(filePath));
-      const excerpt =
-        typeof meta.excerpt === "string" ? meta.excerpt.trim() : "";
+      const summary = meta.excerpt ?? meta.summary ?? meta.description;
+      const excerpt = typeof summary === "string" ? summary.trim() : "";
       const plainBody = stripToPlainText(body, isHtml);
       if (plainBody.length < 160) continue;
 

@@ -14,7 +14,7 @@ function ssrClientOnlyStubPlugin(): Plugin {
     resolveId(source) {
       if (
         this.environment?.name === "ssr" &&
-        (source === "mermaid" || source === "three")
+        (source === "mermaid" || source.endsWith("/not-found/lost-coordinate-3d"))
       ) {
         return virtualId;
       }
@@ -22,7 +22,7 @@ function ssrClientOnlyStubPlugin(): Plugin {
     },
     load(id) {
       if (id === virtualId) {
-        return "export default {};";
+        return "export default function ClientOnly() { return null; }";
       }
       return null;
     },

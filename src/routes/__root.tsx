@@ -32,7 +32,7 @@ export const Route = createRootRoute({
       { property: "og:site_name", content: siteConfig.name },
       { property: "og:title", content: siteConfig.title },
       { property: "og:description", content: siteConfig.description },
-      { property: "og:image", content: siteConfig.ogImage },
+      { property: "og:image", content: new URL(siteConfig.ogImage, siteConfig.url).href },
     ],
     links: [
       { rel: "icon", type: "image/svg+xml", href: "/icon.svg" },

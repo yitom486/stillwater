@@ -1,7 +1,6 @@
 import {
   CONTENT_CATEGORIES,
   CONTENT_POSTS,
-  SEARCH_INDEX,
 } from "@/content-generated/data";
 import type {
   ContentCategory,
@@ -126,5 +125,8 @@ export function getHotTags(postType?: PostType, limit = 10): TagSummary[] {
 }
 
 export function getSearchIndex(): SearchDocument[] {
-  return SEARCH_INDEX;
+  return CONTENT_POSTS.map(({ postType, slug, title, excerpt, categoryName, categorySlug, tags, publishedAt }) => ({
+    postType, slug, title, excerpt, categoryName, categorySlug, publishedAt,
+    tags: tags.map((tag) => tag.name),
+  }));
 }

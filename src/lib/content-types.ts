@@ -1,8 +1,6 @@
-import type { MarkdownDocument } from "@tanstack/markdown";
-
 export type PostType = "articles" | "ideas";
 
-export type PostStatus = "draft" | "published" | "archived";
+export type PostStatus = "draft" | "published";
 
 export type PostFormat = "markdown" | "mdx" | "html";
 
@@ -91,14 +89,15 @@ export interface ContentPost {
   coverMedia: ContentMedia | null;
   coverMediaId: string | null;
   readingTime: number;
-  headings: TocHeading[];
-  toc: TocHeading[];
-  rawContent: string;
-  contentMdx: string;
-  document: MarkdownDocument;
-  aiSummary: PostAiSummary | null;
-  sourcePath: string;
 }
+
+export interface PostBody {
+  headings: TocHeading[];
+  rawContent: string;
+  aiSummary: PostAiSummary | null;
+}
+
+export type PostDetail = ContentPost & PostBody;
 
 export interface SearchDocument {
   postType: PostType;

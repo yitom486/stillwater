@@ -1,5 +1,5 @@
 import { createMdxComponents } from "@/components/public/mdx/registry/mdx-components";
-import { MDX_REGISTRY } from "@/content-generated/mdx-registry";
+import { getCompiledPost } from "@/lib/post-mdx";
 import { cn } from "@/lib/utils";
 
 interface CompiledMdxRendererProps {
@@ -11,11 +11,7 @@ export function CompiledMdxRenderer({
   slug,
   articleClassName,
 }: CompiledMdxRendererProps) {
-  const MdxComponent = MDX_REGISTRY[slug];
-  if (!MdxComponent) {
-    return null;
-  }
-
+  const MdxComponent = getCompiledPost(slug);
   const components = createMdxComponents();
 
   return (

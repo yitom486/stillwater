@@ -17,15 +17,22 @@ jobs:
         with:
           repository: sumanin5/blog-content
           path: content
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Test project guide selection
-        run: bun test scripts/project-guide.test.ts
+      - name: Test content and project guides
+        run: bun test scripts
 
       - name: Sync public project guides
         env:
@@ -37,3 +44,6 @@ jobs:
 
       - name: Typecheck
         run: bun run typecheck
+
+      - name: Check built Worker routes
+        run: node scripts/check-build.mjs
