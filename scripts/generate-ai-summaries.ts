@@ -23,7 +23,7 @@ const IGNORED_DOCS = new Set([
 ]);
 const SUMMARY_LOCALES: SummaryLocale[] = ["zh", "en", "ja", "ko"];
 const SUMMARY_CACHE_PATH = path.resolve("src/ai-summaries.json");
-const PROMPT_VERSION = "v2-reader-notes";
+const PROMPT_VERSION = "v3-objective-brief";
 
 interface ProviderConfig {
   provider: string;
@@ -200,13 +200,14 @@ async function generateFourLanguageNotes(
   },
 ): Promise<Record<SummaryLocale, string>> {
   const systemPrompt = [
-    '你刚认真读完下面这篇博客。请以一位独立、敏锐、有自己判断的读者身份，分别用中文（zh）、英文（en）、日文（ja）、韩文（ko）写下你的读后笔记，以 JSON 对象 {"zh": "...", "en": "...", "ja": "...", "ko": "..."} 返回（每个值都是自由格式的 Markdown）。',
+    '请客观、理性、平实地梳理下面这篇文章，分别用中文（zh）、英文（en）、日文（ja）、韩文（ko）输出，放入 JSON 对象 {"zh": "...", "en": "...", "ja": "...", "ko": "..."}（每个值为自由格式的 Markdown）。',
     "",
-    "只需要记住四件事：",
-    "1. 像真人在和朋友聊这篇文章，有体温、有自己的观点；不要写“作者指出”“本文探讨了”“适合……阅读”这类语文阅读理解或客服腔。",
-    "2. 形式、篇幅、结构完全由你按文章本身的气质自由决定，不需要套固定模板、不需要硬凑要点编号。",
-    "3. 抓住文章真正立住的核心概念和洞察，同时也坦诚说出你的保留意见——哪里论证偏急、立论单薄、或者还有没想透的盲区，直接说出来，不必客套，也不要写成呆板的“优点/缺点”对照表。",
-    "4. 四种语言各自用母语者的自然语感独立表达，不要像生硬翻译。",
+    "原则：",
+    "1. 直接就事论事陈述核心概念、主线逻辑与关键结论；不要夸赞、不要拍马屁、不要抒情或情绪化评价。",
+    "2. 禁止出现“作者”“本文”“这篇文章”“读完”“我”“戳到”“金句”“挺诚实”“适合……阅读”等元话语与第一人称感想，直接陈述问题与观点本身。",
+    "3. 格式与篇幅按内容自然组织，不套固定模板，不强行分段或凑条数。",
+    "4. 若原文存在未展开的边界条件、隐含假设或论述缺口，客观补注一两句即可；没有则不必硬凑。",
+    "5. 四种语言各自用自然、克制的母语书面表达完成。",
   ].join("\n");
 
   const sampledBody = buildContextExcerpt(post.plainBody, 16000);
@@ -229,7 +230,7 @@ async function generateFourLanguageNotes(
 
   const payload: Record<string, unknown> = {
     model: config.model,
-    temperature: 0.7,
+    temperature: 0.35,
     response_format: { type: "json_object" },
     messages: [
       { role: "system", content: systemPrompt },
