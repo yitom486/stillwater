@@ -196,10 +196,42 @@ function buildHtmlBridgeScript(slug: string): string {
     const initialTheme = new URLSearchParams(window.location.search).get("theme");
     if (initialTheme) applyTheme(initialTheme);
   } catch {}
+  const ensureHeadingIds = () => {
+    let idx = 0;
+    document.querySelectorAll("h2, h3").forEach((el) => {
+      if (!el.textContent || !el.textContent.trim()) return;
+      if (!el.id) {
+        el.id = "section-" + (++idx);
+      }
+    });
+  };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", ensureHeadingIds);
+  } else {
+    ensureHeadingIds();
+  }
+
   window.addEventListener("message", (event) => {
     if (event.origin !== window.location.origin) return;
-    if (event.data && event.data.type === "stillwater:theme") {
-      applyTheme(event.data.theme, event.data.tokens);
+    const msg = event.data;
+    if (!msg || typeof msg !== "object") return;
+    if (msg.type === "stillwater:theme") {
+      applyTheme(msg.theme, msg.tokens);
+    } else if (msg.type === "stillwater:scroll-to" && typeof msg.id === "string") {
+      ensureHeadingIds();
+      const el = document.getElementById(msg.id);
+      if (!el) return;
+      if (msg.mode === "internal") {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+      } else if (window.parent && window.parent !== window) {
+        const offsetTop = el.getBoundingClientRect().top + window.scrollY;
+        window.parent.postMessage(
+          { type: "stillwater:scroll-offset", slug: SLUG, offsetTop },
+          window.location.origin
+        );
+      }
+    } else if (msg.type === "stillwater:scroll-top") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   });
 

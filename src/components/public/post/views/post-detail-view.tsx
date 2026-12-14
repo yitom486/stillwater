@@ -6,6 +6,7 @@ import { ArticleNavigation } from "@/components/public/docs/article-navigation";
 import { CopyPageMenu } from "@/components/public/docs/copy-page-menu";
 import { TableOfContents } from "@/components/public/mdx/utils/table-of-contents";
 import { AiSummaryCard } from "@/components/public/post/components/ai-summary-card";
+import { MobileReadingDock } from "@/components/public/post/components/mobile-reading-dock";
 import { PostMeta } from "@/components/public/post/components/post-meta";
 import { PostContent } from "@/components/public/post/content/post-content";
 import { Badge } from "@/components/ui/badge";
@@ -107,34 +108,22 @@ export function PostDetailView({ post }: PostDetailViewProps) {
             </BreadcrumbList>
           </Breadcrumb>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {hasSeriesSidebar && (
-              <ArticleNavigation
-                mode="sheet"
-                posts={effectiveSeries}
-                postType={postType}
-                currentSlug={currentSlug}
-                category={category}
-              />
-            )}
-            {hasTocSidebar && <TableOfContents toc={toc} mode="sheet" />}
-            <div className="hidden items-center gap-2 md:flex">
-              <CopyPageMenu
-                markdown={post.rawContent}
-                markdownHref={markdownHref}
-                readerHref={readerHref}
-              />
-              <Button
-                variant="outline"
-                size="sm"
-                className="gap-2"
-                nativeButton={false}
-                render={<a href={readerHref} target="_blank" rel="noreferrer" />}
-              >
-                <BookOpen className="h-3.5 w-3.5" />
-                <span>{t.post.readerMode}</span>
-              </Button>
-            </div>
+          <div className="hidden shrink-0 items-center gap-2 md:flex">
+            <CopyPageMenu
+              markdown={post.rawContent}
+              markdownHref={markdownHref}
+              readerHref={readerHref}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-2"
+              nativeButton={false}
+              render={<a href={readerHref} target="_blank" rel="noreferrer" />}
+            >
+              <BookOpen className="h-3.5 w-3.5" />
+              <span>{t.post.readerMode}</span>
+            </Button>
           </div>
         </div>
       </div>
@@ -279,6 +268,14 @@ export function PostDetailView({ post }: PostDetailViewProps) {
           )}
         </div>
       </div>
+
+      <MobileReadingDock
+        toc={toc}
+        seriesPosts={hasSeriesSidebar ? effectiveSeries : []}
+        postType={postType}
+        currentSlug={currentSlug}
+        categoryName={category.name}
+      />
     </div>
   );
 }

@@ -126,6 +126,16 @@ export interface SiteDictionary {
     emptyTitle: string;
     emptyDesc: string;
     defaultDesc: string;
+    terrainEntry: string;
+    terrainLegendElevation: string;
+    terrainLegendPath: string;
+    terrainLegendHover: string;
+  };
+  readingDock: {
+    openAria: string;
+    outlineTab: string;
+    seriesTab: string;
+    backToTop: string;
   };
   projects: {
     title: string;
@@ -264,6 +274,16 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       emptyTitle: "专栏筹备中",
       emptyDesc: "当前没有公开专栏。",
       defaultDesc: "查看该专栏下的文章目录与阅读顺序。",
+      terrainEntry: "入口",
+      terrainLegendElevation: "专栏 · 海拔与文章数成正比",
+      terrainLegendPath: "从入口出发的阅读路径",
+      terrainLegendHover: "鼠标移过地图会扰动地形",
+    },
+    readingDock: {
+      openAria: "打开目录与系列导航",
+      outlineTab: "本文目录",
+      seriesTab: "同系列",
+      backToTop: "回顶部",
     },
     projects: {
       title: "造物",
@@ -304,9 +324,9 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
   en: {
     brandName: "Stillwater",
     nav: {
-      articles: "Columns",
+      articles: "Series",
       ideas: "Essays",
-      projects: "Craft",
+      projects: "Projects",
       about: "About",
       home: "Home",
       search: "Search",
@@ -333,26 +353,26 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       verseSource: "Tao Te Ching, Chapter 40",
       description:
         "Notes on the evolution of engineering, system boundaries, and how the world runs.",
-      browseColumns: "Browse Columns",
+      browseColumns: "Browse Series",
       readEssays: "Read Essays",
       featured: "Featured",
       readFull: "Read article",
       recent: "Recent",
       filterAll: "All",
-      filterColumns: "Columns",
+      filterColumns: "Series",
       filterEssays: "Essays",
       noRecent: "No other recent notes yet.",
       loadMore: "Load more",
-      columnsTitle: "Columns",
-      allColumns: "All columns",
-      craftTitle: "Craft",
+      columnsTitle: "Series",
+      allColumns: "All series",
+      craftTitle: "Projects",
       postsCount: (n) => `${n} posts`,
       readingMinutes: (n) => `${n} min`,
     },
     post: {
-      columns: "Columns",
+      columns: "Series",
       essays: "Essays",
-      allColumns: "All Columns",
+      allColumns: "All Series",
       allEssays: "All Essays",
       collectionLabel: "Series",
       topicLabel: "In This Topic",
@@ -395,18 +415,28 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       read: "Read",
     },
     categories: {
-      articlesTitle: "Columns",
+      articlesTitle: "Series",
       articlesDesc: (n) =>
         `${n} structured series on software engineering and architectural tradeoffs.`,
       ideasTitle: "Essay Topics",
       ideasDesc: (n) => `Browse essays across ${n} topics.`,
       backHome: "Back home",
       emptyTitle: "Coming soon",
-      emptyDesc: "No public columns available yet.",
+      emptyDesc: "No public series available yet.",
       defaultDesc: "Explore chapters and reading order in this series.",
+      terrainEntry: "Start",
+      terrainLegendElevation: "Series · elevation scales with post count",
+      terrainLegendPath: "Reading trails from start",
+      terrainLegendHover: "Move pointer to ripple terrain",
+    },
+    readingDock: {
+      openAria: "Open outline and series navigation",
+      outlineTab: "Outline",
+      seriesTab: "Series",
+      backToTop: "Top",
     },
     projects: {
-      title: "Craft",
+      title: "Projects",
       subtitle: "Small tools built from real friction in everyday work.",
       docs: "Guide & Docs",
       download: "Download",
@@ -436,17 +466,17 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
     },
     notFound: {
       title: "Page Not Found",
-      desc: "Nothing sits at these coordinates yet—it may have moved to another column.",
+      desc: "Nothing sits at these coordinates yet—it may have moved to another series.",
       backHome: "Back Home",
-      browseColumns: "Browse Columns",
+      browseColumns: "Browse Series",
     },
   },
   ja: {
     brandName: "Stillwater",
     nav: {
-      articles: "コラム",
+      articles: "連載",
       ideas: "エッセイ",
-      projects: "制作物",
+      projects: "ツール",
       about: "概要",
       home: "ホーム",
       search: "記事を検索",
@@ -473,26 +503,26 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       verseSource: "『老子』第四十章",
       description:
         "技術の進化、システムの境界、そして世界が動く仕組みについての記録。",
-      browseColumns: "コラムを読む",
+      browseColumns: "連載を読む",
       readEssays: "エッセイを読む",
       featured: "選読",
       readFull: "全文を読む",
       recent: "最近の記録",
       filterAll: "すべて",
-      filterColumns: "コラム",
+      filterColumns: "連載",
       filterEssays: "エッセイ",
       noRecent: "その他の記事はまだありません。",
       loadMore: "もっと見る",
-      columnsTitle: "コラム",
-      allColumns: "すべてのコラム",
-      craftTitle: "制作物",
+      columnsTitle: "連載",
+      allColumns: "すべての連載",
+      craftTitle: "ツール",
       postsCount: (n) => `${n} 記事`,
       readingMinutes: (n) => `約 ${n} 分`,
     },
     post: {
-      columns: "コラム",
+      columns: "連載",
       essays: "エッセイ",
-      allColumns: "すべてのコラム",
+      allColumns: "すべての連載",
       allEssays: "すべてのエッセイ",
       collectionLabel: "連載一覧",
       topicLabel: "同じテーマ",
@@ -535,18 +565,28 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       read: "読む",
     },
     categories: {
-      articlesTitle: "コラム一覧",
+      articlesTitle: "連載一覧",
       articlesDesc: (n) =>
         `${n} つの連載でソフトウェア設計と技術的トレードオフを整理。`,
       ideasTitle: "エッセイテーマ",
       ideasDesc: (n) => `${n} つのテーマからエッセイを探す。`,
       backHome: "ホームへ戻る",
       emptyTitle: "準備中",
-      emptyDesc: "公開中のコラムはまだありません。",
+      emptyDesc: "公開中の連載はまだありません。",
       defaultDesc: "この連載の記事一覧と読む順番を見る。",
+      terrainEntry: "入口",
+      terrainLegendElevation: "連載・標高は記事数に比例",
+      terrainLegendPath: "入口からの読書ルート",
+      terrainLegendHover: "ポインタを動かすと地形が揺らぎます",
+    },
+    readingDock: {
+      openAria: "目次と連載一覧を開く",
+      outlineTab: "目次",
+      seriesTab: "連載一覧",
+      backToTop: "先頭へ",
     },
     projects: {
-      title: "制作物",
+      title: "ツール",
       subtitle: "日々の違和感から生まれた小さなソフトウェア。",
       docs: "ガイドとドキュメント",
       download: "ダウンロード",
@@ -576,15 +616,15 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
     },
     notFound: {
       title: "ページが見つかりません",
-      desc: "この座標には記事がありません。別のコラムへ移動した可能性があります。",
+      desc: "この座標には記事がありません。別の連載へ移動した可能性があります。",
       backHome: "ホームへ戻る",
-      browseColumns: "コラムを見る",
+      browseColumns: "連載を見る",
     },
   },
   ko: {
     brandName: "Stillwater",
     nav: {
-      articles: "칼럼",
+      articles: "시리즈",
       ideas: "에세이",
       projects: "프로젝트",
       about: "소개",
@@ -613,26 +653,26 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       verseSource: "『도덕경』 제40장",
       description:
         "기술의 진화, 시스템의 경계, 그리고 세상이 작동하는 방식에 대한 기록.",
-      browseColumns: "칼럼 보기",
+      browseColumns: "시리즈 보기",
       readEssays: "에세이 읽기",
       featured: "추천 글",
       readFull: "전문 읽기",
       recent: "최근 글",
       filterAll: "전체",
-      filterColumns: "칼럼",
+      filterColumns: "시리즈",
       filterEssays: "에세이",
       noRecent: "아직 다른 최근 글이 없습니다.",
       loadMore: "더 보기",
-      columnsTitle: "칼럼",
-      allColumns: "전체 칼럼",
+      columnsTitle: "시리즈",
+      allColumns: "전체 시리즈",
       craftTitle: "프로젝트",
       postsCount: (n) => `${n}편`,
       readingMinutes: (n) => `${n}분`,
     },
     post: {
-      columns: "칼럼",
+      columns: "시리즈",
       essays: "에세이",
-      allColumns: "전체 칼럼",
+      allColumns: "전체 시리즈",
       allEssays: "전체 에세이",
       collectionLabel: "시리즈 목록",
       topicLabel: "같은 주제",
@@ -675,15 +715,25 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       read: "읽기",
     },
     categories: {
-      articlesTitle: "칼럼 모음",
+      articlesTitle: "시리즈 모음",
       articlesDesc: (n) =>
         `${n}개의 연재로 소프트웨어 엔지니어링과 설계 트레이드오프를 정리합니다.`,
       ideasTitle: "에세이 주제",
       ideasDesc: (n) => `${n}개 주제로 에세이를 탐색합니다.`,
       backHome: "홈으로",
       emptyTitle: "준비 중",
-      emptyDesc: "공개된 칼럼이 아직 없습니다.",
+      emptyDesc: "공개된 시리즈가 아직 없습니다.",
       defaultDesc: "이 시리즈의 목차와 읽기 순서를 확인합니다.",
+      terrainEntry: "입구",
+      terrainLegendElevation: "시리즈 · 고도는 글 수에 비례",
+      terrainLegendPath: "입구에서 이어지는 읽기 경로",
+      terrainLegendHover: "포인터를 움직이면 지형이 일렁입니다",
+    },
+    readingDock: {
+      openAria: "목차 및 시리즈 열기",
+      outlineTab: "목차",
+      seriesTab: "시리즈",
+      backToTop: "맨 위로",
     },
     projects: {
       title: "프로젝트",
@@ -716,9 +766,9 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
     },
     notFound: {
       title: "페이지를 찾을 수 없습니다",
-      desc: "이 좌표에는 아직 글이 없습니다. 다른 칼럼으로 이동했을 수 있습니다.",
+      desc: "이 좌표에는 아직 글이 없습니다. 다른 시리즈로 이동했을 수 있습니다.",
       backHome: "홈으로 돌아가기",
-      browseColumns: "칼럼 둘러보기",
+      browseColumns: "시리즈 둘러보기",
     },
   },
 };

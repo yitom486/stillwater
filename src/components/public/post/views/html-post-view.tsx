@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "@/components/compat/app-link";
 import { PostMetricsBar } from "@/components/post-metrics-bar";
 import { AiSummaryCard } from "@/components/public/post/components/ai-summary-card";
+import { MobileReadingDock } from "@/components/public/post/components/mobile-reading-dock";
 import { useTheme } from "@/components/theme-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getSeriesNeighbors, sortSeriesPosts } from "@/lib/article-series";
@@ -42,7 +43,7 @@ export function HtmlPostView({ post }: HtmlPostViewProps) {
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== window.location.origin) return;
       const data = event.data as
-        | { type?: string; slug?: string; height?: number }
+        | { type?: string; slug?: string; height?: number; offsetTop?: number }
         | null;
       if (!data || data.slug !== post.slug) return;
       if (data.type === "stillwater:ready") {
@@ -54,6 +55,18 @@ export function HtmlPostView({ post }: HtmlPostViewProps) {
       ) {
         setLoaded(true);
         setFrameHeight(Math.max(480, Math.ceil(data.height) + 16));
+      } else if (
+        data.type === "stillwater:scroll-offset" &&
+        typeof data.offsetTop === "number" &&
+        Number.isFinite(data.offsetTop) &&
+        iframeRef.current
+      ) {
+        const frameTop =
+          iframeRef.current.getBoundingClientRect().top + window.scrollY;
+        window.scrollTo({
+          top: Math.max(0, frameTop + data.offsetTop - 128),
+          behavior: "smooth",
+        });
       }
     };
     window.addEventListener("message", onMessage);
@@ -90,6 +103,35 @@ export function HtmlPostView({ post }: HtmlPostViewProps) {
   const isFullpage = post.htmlRenderMode === "fullpage";
   const iframeSrc = `${post.htmlUrl}?theme=${initialThemeBySlug.theme}`;
   const backHref = routes.postCategory(post.postType, post.category.slug);
+
+  const seriesPosts = sortSeriesPosts(
+    getPostsByType(post.postType, {
+      categorySlug: post.category.slug,
+      sort: post.category.postSortOrder,
+    }),
+  );
+
+  const handleSelectHtmlHeading = (id: string) => {
+    iframeRef.current?.contentWindow?.postMessage(
+      {
+        type: "stillwater:scroll-to",
+        id,
+        mode: isFullpage ? "internal" : "report",
+      },
+      window.location.origin,
+    );
+  };
+
+  const handleHtmlBackToTop = () => {
+    if (isFullpage) {
+      iframeRef.current?.contentWindow?.postMessage(
+        { type: "stillwater:scroll-top" },
+        window.location.origin,
+      );
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
 
   if (isFullpage) {
     return (
@@ -133,16 +175,21 @@ export function HtmlPostView({ post }: HtmlPostViewProps) {
           )}
           sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-forms"
         />
+
+        <MobileReadingDock
+          toc={post.headings}
+          seriesPosts={seriesPosts.length >= 2 ? seriesPosts : []}
+          postType={post.postType}
+          currentSlug={post.slug}
+          categoryName={post.category.name}
+          onSelectHeading={handleSelectHtmlHeading}
+          onBackToTop={handleHtmlBackToTop}
+          alwaysVisible
+        />
       </div>
     );
   }
 
-  const seriesPosts = sortSeriesPosts(
-    getPostsByType(post.postType, {
-      categorySlug: post.category.slug,
-      sort: post.category.postSortOrder,
-    }),
-  );
   const { previous, next } = getSeriesNeighbors(
     seriesPosts.length > 0 ? seriesPosts : [post],
     post.slug,
@@ -250,6 +297,16 @@ export function HtmlPostView({ post }: HtmlPostViewProps) {
           </nav>
         </div>
       )}
+      <MobileReadingDock
+        toc={post.headings}
+        seriesPosts={seriesPosts.length >= 2 ? seriesPosts : []}
+        postType={post.postType}
+        currentSlug={post.slug}
+        categoryName={post.category.name}
+        onSelectHeading={handleSelectHtmlHeading}
+        onBackToTop={handleHtmlBackToTop}
+        alwaysVisible
+      />
     </div>
   );
 }

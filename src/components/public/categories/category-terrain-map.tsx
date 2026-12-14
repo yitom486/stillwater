@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/components/compat/app-link";
 import { useTheme } from "@/components/theme-provider";
+import { useSiteLocale } from "@/lib/site-i18n";
 
 export interface TerrainCategory {
   id: string;
@@ -79,6 +80,7 @@ function elevation(
  * canvas 只画地形与路径；地点用真实链接叠加，保证键盘可达与读屏可读。
  */
 export function CategoryTerrainMap({ categories }: { categories: TerrainCategory[] }) {
+  const { t } = useSiteLocale();
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pointerRef = useRef<{ x: number; y: number } | null>(null);
@@ -243,7 +245,7 @@ export function CategoryTerrainMap({ categories }: { categories: TerrainCategory
           className="pointer-events-none absolute font-mono text-[11px] text-muted-foreground"
           style={{ left: `${ENTRY.x * 100}%`, top: `calc(${ENTRY.y * 100}% + 12px)`, transform: "translateX(-50%)" }}
         >
-          入口
+          {t.categories.terrainEntry}
         </span>
 
         {landmarks.map((landmark) => {
@@ -281,7 +283,7 @@ export function CategoryTerrainMap({ categories }: { categories: TerrainCategory
                   {landmark.name}
                 </span>
                 <span className="px-2 font-mono text-[11px] text-muted-foreground">
-                  {landmark.postCount} 篇
+                  {t.home.postsCount(landmark.postCount)}
                 </span>
                 {isActive && landmark.summary && (
                   <span
@@ -298,9 +300,9 @@ export function CategoryTerrainMap({ categories }: { categories: TerrainCategory
         })}
       </div>
       <figcaption className="mt-3 flex flex-wrap gap-x-6 gap-y-1 font-mono text-[11px] text-muted-foreground">
-        <span>● 专栏 · 海拔与文章数成正比</span>
-        <span>┄ 从入口出发的阅读路径</span>
-        <span>鼠标移过地图会扰动地形</span>
+        <span>● {t.categories.terrainLegendElevation}</span>
+        <span>┄ {t.categories.terrainLegendPath}</span>
+        <span>{t.categories.terrainLegendHover}</span>
       </figcaption>
     </figure>
   );
