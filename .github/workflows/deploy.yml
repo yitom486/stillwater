@@ -56,8 +56,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: src/ai-summaries.json
-          key: stillwater-ai-summaries-${{ hashFiles('content/**/*.md', 'content/**/*.mdx', 'content/**/*.html') }}
+          key: stillwater-ai-summaries-${{ hashFiles('content/**/*.md', 'content/**/*.mdx', 'content/**/*.html') }}-${{ github.run_id }}
           restore-keys: |
+            stillwater-ai-summaries-${{ hashFiles('content/**/*.md', 'content/**/*.mdx', 'content/**/*.html') }}-
             stillwater-ai-summaries-
 
       - name: Generate incremental 4-language AI summaries (non-blocking)

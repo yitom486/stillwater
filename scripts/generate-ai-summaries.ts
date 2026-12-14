@@ -224,7 +224,7 @@ async function generateFourLanguageSummary(
 
   const response = await fetch(`${config.baseUrl}/chat/completions`, {
     method: "POST",
-    signal: AbortSignal.timeout(45_000),
+    signal: AbortSignal.timeout(90_000),
     headers,
     body: JSON.stringify({
       model: config.model,
