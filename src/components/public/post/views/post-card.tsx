@@ -26,7 +26,6 @@ export function PostCard({ post, postType }: PostCardProps) {
     return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
   };
 
-  const authorName = post.author?.fullName || post.author?.username || "管理员";
   const type = (postType || post.postType || "articles") as PostType;
 
   const coverUrl =
@@ -90,14 +89,7 @@ export function PostCard({ post, postType }: PostCardProps) {
           </CardContent>
 
           <CardFooter className="p-6 pt-4 mt-auto flex items-center justify-between text-[11px] text-muted-foreground/60 border-t border-border/40 bg-muted/5">
-            <div className="flex items-center gap-2 group/author">
-              <div className="w-5 h-5 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-[8px] border border-primary/20 transition-colors group-hover/author:bg-primary group-hover/author:text-primary-foreground">
-                {authorName[0].toUpperCase()}
-              </div>
-              <span className="font-medium transition-colors group-hover/author:text-primary">
-                {authorName}
-              </span>
-            </div>
+            <span className="text-xs text-primary">{post.categoryName}</span>
             <div className="flex items-center gap-3 font-mono">
               <span className="flex items-center gap-1">
                 <Calendar className="w-3 h-3 opacity-40" />
@@ -126,7 +118,7 @@ export function PostCard({ post, postType }: PostCardProps) {
                 variant="outline"
                 className="bg-primary/5 border-primary/20 text-primary font-mono text-[10px] px-2 py-0.5"
               >
-                {type === "ideas" ? "THOUGHT" : "ARTICLE"}
+                {type === "ideas" ? "随笔" : "专栏"}
               </Badge>
               <div className="flex items-center text-[10px] font-mono text-muted-foreground/60">
                 <Clock className="mr-1.5 h-3 w-3" />
@@ -161,14 +153,7 @@ export function PostCard({ post, postType }: PostCardProps) {
 
         <CardFooter className="p-8 pt-6 mt-auto z-10 border-t border-border/10 bg-muted/5">
           <div className="flex items-center justify-between w-full text-[10px] font-mono tracking-wider">
-            <div className="flex items-center gap-3">
-              <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-[10px] border border-primary/20">
-                {authorName[0].toUpperCase()}
-              </div>
-              <span className="text-muted-foreground/80 font-medium">
-                {authorName}
-              </span>
-            </div>
+            <span className="text-xs text-primary">{post.categoryName}</span>
             <div className="flex items-center gap-2 text-muted-foreground/40">
               <Calendar className="w-3 h-3" />
               <span>{formatDate(post.publishedAt || post.createdAt)}</span>

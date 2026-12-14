@@ -495,18 +495,104 @@
 }
 
 /* ============================================
-   View Transitions API 主题切换圆形扩散动画支持
+   全局 View Transitions API
+   1) 主题切换 (html[data-vt="theme"])：冻结局部过渡，合并顶栏与正文为完整 root 波纹
+   2) 路由跳转 (默认)：顶栏原地锁定不闪烁，主体与页脚轻盈淡入微移
    ============================================ */
-::view-transition-old(root),
-::view-transition-new(root) {
+.vt-site-header {
+  view-transition-name: site-header;
+}
+
+.vt-page-content {
+  view-transition-name: page-content;
+}
+
+html[data-vt="theme"] *,
+html[data-vt="theme"] *::before,
+html[data-vt="theme"] *::after {
+  transition: none !important;
+}
+
+html[data-vt="theme"] .vt-site-header,
+html[data-vt="theme"] .vt-page-content {
+  view-transition-name: none !important;
+}
+
+html[data-vt="theme"]::view-transition-old(root),
+html[data-vt="theme"]::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
 }
 
-::view-transition-old(root) {
+html[data-vt="theme"]::view-transition-old(root) {
   z-index: 1;
 }
 
-::view-transition-new(root) {
+html[data-vt="theme"]::view-transition-new(root) {
   z-index: 9999;
+}
+
+html:not([data-vt="theme"])::view-transition-group(site-header) {
+  z-index: 50;
+  animation: none;
+}
+
+html:not([data-vt="theme"])::view-transition-old(site-header),
+html:not([data-vt="theme"])::view-transition-new(site-header) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html:not([data-vt="theme"])::view-transition-group(page-content) {
+  animation: none;
+}
+
+html:not([data-vt="theme"])::view-transition-old(page-content),
+html:not([data-vt="theme"])::view-transition-new(page-content) {
+  height: auto;
+  width: 100%;
+  mix-blend-mode: normal;
+}
+
+@keyframes vt-page-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes vt-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+html:not([data-vt="theme"])::view-transition-old(page-content) {
+  animation: 150ms cubic-bezier(0.22, 1, 0.36, 1) both vt-page-out;
+}
+
+html:not([data-vt="theme"])::view-transition-new(page-content) {
+  animation: 240ms cubic-bezier(0.22, 1, 0.36, 1) both vt-page-in;
+}
+
+html:not([data-vt="theme"])::view-transition-old(root),
+html:not([data-vt="theme"])::view-transition-new(root) {
+  animation-duration: 180ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }

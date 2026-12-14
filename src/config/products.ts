@@ -1,225 +1,238 @@
-export interface ProductFeature {
-  title: string;
-  description: string;
-  icon: string;
-  badge?: string;
-}
-
-export interface ProductGuideStep {
-  step: string;
-  title: string;
-  description: string;
-  code?: string;
-  tips?: string;
-}
-
-export interface ProductGuideSection {
-  id: string;
-  title: string;
-  tagline: string;
-  icon: string;
-  steps: ProductGuideStep[];
-}
-
-export interface ProductFAQ {
-  question: string;
-  answer: string;
-}
-
 export interface Product {
   slug: string;
   name: string;
   tagline: string;
-  badge: string;
   summary: string;
-  description: string;
-  icon: string;
-  githubUrl: string;
-  demoUrl?: string;
-  releasesUrl?: string;
-  vscodeUrl?: string;
-  status: "active" | "beta" | "planning";
   statusText: string;
-  techStack: string[];
-  features: ProductFeature[];
-  metrics: { label: string; value: string }[];
-  accentColor: string; // Tailwind color token or hex
-  guides?: ProductGuideSection[];
-  faqs?: ProductFAQ[];
+  githubUrl: string;
+  releasesUrl: string;
+  docsUrl: string;
+  features: { title: string; description: string }[];
+  defaultDoc?: string;
+  documents: { id: string; title: string; path: string; sections?: string[] }[];
+}
+
+function project(
+  data: Omit<Product, "githubUrl" | "releasesUrl" | "docsUrl">,
+  guide = "README.md",
+): Product {
+  const githubUrl = `https://github.com/yitom486/${data.slug}`;
+  return {
+    ...data,
+    githubUrl,
+    releasesUrl: `${githubUrl}/releases`,
+    docsUrl: `${githubUrl}/blob/master/${guide}`,
+  };
 }
 
 export const PRODUCTS: Product[] = [
-  {
-    slug: "inkdown",
-    name: "Inkdown",
-    tagline: "本地优先的沉浸式阅读、写作与 AI 伴读桌面工作区",
-    badge: "Open Source · Local-First Desktop",
+  project(
+    {
+      slug: "montree",
+      name: "Montree · 山木",
+      tagline: "在线文档精读与内置轻量浏览器",
+      summary:
+        "粘贴网址，先读正文和目录。遇到交互示例，切到「原网页」直接操作，再点「提取到阅读器」继续批注。两种模式都能用 AI 伴读。",
+      statusText: "桌面应用",
+      features: [
+        {
+          title: "从网址开始精读",
+          description:
+            "在「在线文档」中粘贴链接。阅读模式会提取正文、整理标题层级，适合沿着目录查阅技术文档、划词和做批注。",
+        },
+        {
+          title: "切换到原网页",
+          description:
+            "在顶栏选择「原网页」，用内置浏览器登录站点、查看原始排版或运行示例。需要保留正文时，选择「提取到阅读器」。",
+        },
+        {
+          title: "对照原文写笔记",
+          description:
+            "在文件树中右键选择「在副屏打开」，一侧保留网页、PDF 或电子书，另一侧写 Markdown。也可以选中一段原文，请 AI 结合上下文解释。",
+        },
+      ],
+      defaultDoc: "start",
+      documents: [
+        {
+          id: "start",
+          title: "用山木读第一篇网页",
+          path: "README.md",
+          sections: ["🚀 快速开始"],
+        },
+        {
+          id: "workspace",
+          title: "安装与工作区",
+          path: "docs/user-guide/01-install-and-workspace.md",
+        },
+        {
+          id: "web",
+          title: "在线文档与内置浏览器",
+          path: "docs/user-guide/02-reading-and-library.md",
+        },
+        {
+          id: "writing",
+          title: "双屏写作、Typst 与 Office",
+          path: "docs/user-guide/03-writing-and-dual-pane.md",
+        },
+        {
+          id: "companion",
+          title: "接入 AI 伴读",
+          path: "docs/user-guide/04-ai-companion-setup.md",
+        },
+        {
+          id: "examples",
+          title: "伴读提问示例",
+          path: "docs/user-guide/05-ai-workflows-and-scenarios.md",
+        },
+        {
+          id: "shortcuts",
+          title: "快捷键与常见问题",
+          path: "docs/user-guide/06-workspace-shortcuts-and-faq.md",
+        },
+      ],
+    },
+    "docs/user-guide/README.md",
+  ),
+  project({
+    slug: "dawnsight",
+    name: "Dawnsight",
+    tagline: "AI 视频阅读器，按字幕查找片段，按时间点做笔记",
     summary:
-      "把每一页读成自己的知识：在本地工作区内完成 Markdown 写作、PDF/EPUB 精确批注与上下文感知 AI 伴读。",
-    description:
-      "Inkdown 是一款面向开发者与研究者的现代化跨平台桌面应用。颠覆传统撕裂的双栏排版，将来源文档、精确标注、知识沉淀与本地 Agent 思考打通为完整链路。数据 100% 留存在本地，原生支持跨平台（Windows / macOS / Linux），免除云端依赖与数据泄露隐患。",
-    icon: "🖋️",
-    githubUrl: "https://github.com/yitom486/inkdown",
-    releasesUrl: "https://github.com/yitom486/inkdown/releases",
-    vscodeUrl: "https://marketplace.visualstudio.com/items?itemName=yitom.inkdown",
-    status: "active",
-    statusText: "持续维护中",
-    techStack: [
-      "TypeScript",
-      "React",
-      "Tailwind CSS",
-      "GFM",
-      "KaTeX",
-      "Mermaid",
-      "PWA",
-    ],
-    accentColor: "emerald",
-    metrics: [
-      { label: "语法标准", value: "100% GFM" },
-      { label: "冷启动耗时", value: "< 120ms" },
-      { label: "数据所有权", value: "本地优先" },
-      { label: "扩展生态", value: "Web / VS Code" },
-    ],
+      "把一段视频当作可检索的文稿来读。点击台词就能回到对应画面，记下的引文、截图和笔记也能带回原片核对。",
+    statusText: "桌面应用",
     features: [
       {
-        title: "所见即所得排版（WYSIWYG）",
+        title: "从台词定位画面",
         description:
-          "彻底告别传统 Markdown 双栏分屏的视线撕裂。在输入时光标感知语法，即刻呈现精炼排版，自动隐藏繁杂的 # 与 * 符号干扰。",
-        icon: "✍️",
-        badge: "沉浸体验",
+          "打开文稿，点击台词跳转到对应画面。没有字幕时，可以按需启用本地语音转写。",
       },
       {
-        title: "100% GFM 与严谨科学表达",
+        title: "记录时间点",
         description:
-          "完整兼容 GitHub Flavored Markdown 规范，原生集成 KaTeX 复杂数学公式推导与 Mermaid 系统架构图渲染，满足严苛的技术与学术创作需求。",
-        icon: "📐",
-        badge: "标准兼容",
+          "在播放位置记下想法，附上台词和关键画面。回看时可从笔记跳回视频，也可以导出 Markdown。",
       },
       {
-        title: "本地优先与离线 PWA",
+        title: "向视频提问",
         description:
-          "基于浏览器原生文件系统与持久缓存打造，无需等待繁冗的网络握手。一键安装为轻量桌面/移动应用，即使离线断网亦可全速书写。",
-        icon: "⚡",
-        badge: "零延迟",
-      },
-      {
-        title: "多端协同与 VS Code 扩展",
-        description:
-          "不仅拥有极致轻快的 Web 端，还提供官方 VS Code 深度扩展插件，让你无需切换开发环境即可直接在既有工程中享受统一的文档体验。",
-        icon: "🔌",
-        badge: "生态覆盖",
+          "开启 AI 对话后，可以结合字幕、章节和当前画面提问。普通播放、阅读字幕和记笔记无需启动 AI。",
       },
     ],
-    guides: [
+    documents: [
       {
-        id: "quick-start",
-        title: "快速开始与安装",
-        tagline: "三步完成从下载到打开第一个知识工作区",
-        icon: "Zap",
-        steps: [
-          {
-            step: "01",
-            title: "下载对应操作系统的桌面安装包",
-            description:
-              "访问官方 GitHub Releases 页面，根据您的系统下载对应的最新发行版：Windows (.exe)、macOS (.dmg 或 Universal)、Linux (.AppImage)。",
-            tips: "推荐使用 Releases 中的稳定版 v0.4.0 以上版本以获得完整的多格式伴读与 OCR 特性。",
-          },
-          {
-            step: "02",
-            title: "选定您的本地知识库工作区根目录",
-            description:
-              "启动 Inkdown 后，直接选择您电脑磁盘中的任意本地文件夹作为工作区（例如已有的 Obsidian 知识库或论文归档目录）。Inkdown 严格遵循本地优先哲学，不会对您的既有文件进行任何私有格式篡改。",
-          },
-          {
-            step: "03",
-            title: "开启沉浸阅读与所见即所得写作",
-            description:
-              "将 PDF 电子书、EPUB 文件或 Markdown 文档拖入工作区，点击即可直接阅读，并支持双向联动的视口标注与高亮摘录。",
-          },
+        id: "start",
+        title: "从视频中找到一句话",
+        path: "README.md",
+        sections: ["安装与开始使用", "像阅读一样观看视频", "字幕与文稿"],
+      },
+      {
+        id: "notes",
+        title: "时间点笔记与 AI 对话",
+        path: "README.md",
+        sections: ["时间点笔记与批注", "可选的 AI 视频对话"],
+      },
+      {
+        id: "chapters",
+        title: "章节导航与 AI 分段",
+        path: "ROADMAP.md",
+        sections: ["章节与 AI 分段"],
+      },
+    ],
+  }),
+  project({
+    slug: "autumnflow",
+    name: "AutumnFlow · 秋水",
+    tagline: "连接多种编码智能体的桌面与 Web 工作台",
+    summary:
+      "通过 ACP 协议接入 Codex、Claude Code 等编码智能体，在同一工作区里交代任务、确认操作并查看文件改动。",
+    statusText: "桌面与 Web",
+    features: [
+      {
+        title: "选择编码智能体",
+        description:
+          "复用本机已登录的命令行工具，选择项目和智能体后开始会话。可用的模型与会话操作随接入的工具而变化。",
+      },
+      {
+        title: "跟进任务",
+        description:
+          "在对话中查看计划和工具调用，处理权限请求或补充说明。需要核对细节时，可用 @ 引用工作区文件。",
+      },
+      {
+        title: "审查修改",
+        description:
+          "对照 Git 差异逐项查看代码，在内置终端运行检查。重新打开工作区后可以继续之前的会话。",
+      },
+    ],
+    documents: [
+      {
+        id: "start",
+        title: "连接第一个编码智能体",
+        path: "README.md",
+        sections: ["安装包", "支持的智能体"],
+      },
+      {
+        id: "workspace",
+        title: "找回上次的会话",
+        path: "docs/06_current_architecture.md",
+        sections: ["1. 设计目标", "4. 数据所有权", "6. Chord 实时同步"],
+      },
+      {
+        id: "approvals",
+        title: "检查并批准一次修改",
+        path: "CHANGELOG.md",
+        sections: ["0.2.7 - 2026-12-14"],
+      },
+    ],
+  }),
+  project({
+    slug: "lexdistill",
+    name: "LexDistill",
+    tagline: "面向日语、英语和韩语的 AI 自适应学习工作室",
+    summary:
+      "根据近期错题与知识点掌握情况安排练习。AI 给出批改和讲解，间隔复习帮助你在之后的学习中反复巩固薄弱项。",
+    statusText: "开发中 · 已有桌面版",
+    features: [
+      {
+        title: "安排复习",
+        description: "用 FSRS 间隔重复算法安排词汇、语法和易混句型的闪卡复习。",
+      },
+      {
+        title: "针对薄弱项练习",
+        description:
+          "根据近期错误生成练习，查看主观题的多维批改与讲解，再从错题本回到需要巩固的知识点。",
+      },
+      {
+        title: "保留学习记录",
+        description:
+          "桌面端将卡片、错题和学情记录保存在本地数据库。切换辅导模型后，仍可沿用已有的学习进度。",
+      },
+    ],
+    documents: [
+      {
+        id: "start",
+        title: "查词与第一张闪卡",
+        path: "README.md",
+        sections: ["About"],
+      },
+      {
+        id: "review",
+        title: "闪卡复习与错题追踪",
+        path: "docs/learner-model.md",
+        sections: [
+          "2.1 优势与薄弱项量化判定算法",
+          "三、学习卡片与 FSRS 记忆衰减调度",
+          "四、做题记录与全功能错题本 (Mistake Notebook)",
         ],
       },
       {
-        id: "ai-setup",
-        title: "配置 AI 伴读助手 (可选)",
-        tagline: "接入 DeepSeek / OpenAI 规范接口，赋能本地上下文深度伴读",
-        icon: "Bot",
-        steps: [
-          {
-            step: "01",
-            title: "打开工作区设置中的「AI 模型与伴读」",
-            description:
-              "点击应用界面左下角的设置齿轮，切换到「AI 伴读」面板。Inkdown 的 AI 能力为完全自选的独立模块，不配置任何 Key 亦可全速离线使用。",
-          },
-          {
-            step: "02",
-            title: "填入自定义 API Key 与模型服务地址",
-            description:
-              "原生支持任何兼容 OpenAI 协议的推理接口。例如国内极高性价比、数学与逻辑推理极强的 DeepSeek：",
-            code: `API Endpoint: https://api.deepseek.com
-API Key: sk-xxxxxxxxxxxxxxxxxxxxxxxx
-Model Name: deepseek-chat (或 deepseek-reasoner)`,
-            tips: "秘钥与全部对话上下文仅保存在客户端本地内存与磁盘，绝无第三方服务器中间转储。",
-          },
-          {
-            step: "03",
-            title: "划选文本进行针对性深度提问与重点提炼",
-            description:
-              "在阅读长篇论文或技术专著时，选中任意重点段落即可唤起 AI 浮窗。伴读助手会自动感知当前视口、页码与章节树，在精准上下文内提供针对性解答。",
-          },
-        ],
-      },
-      {
-        id: "reading-flow",
-        title: "多格式阅读与知识沉淀",
-        tagline: "让原文上下文与读书笔记永远保持双向互通",
-        icon: "BookOpen",
-        steps: [
-          {
-            step: "01",
-            title: "精确高亮与双向上下文联动",
-            description:
-              "划选文字后点击高亮或添加评注。与普通复制粘贴不同，Inkdown 会在底层保留原始视口、页码与章节锚点，未来随时可在笔记中一键跳回原文所在位置。",
-          },
-          {
-            step: "02",
-            title: "扫描书本地 OCR 取证与全文索引",
-            description:
-              "面对扫描版 PDF 或影印古籍，开启本地 OCR 引擎即可自动提取文字流，建立全文可检索索引，让扫描文档也能像普通电子书一样全文搜索与划词。",
-          },
-          {
-            step: "03",
-            title: "一键沉淀并格式化为标准 Markdown",
-            description:
-              "所有标注、章节提炼与 AI 伴读讨论成果，均支持一键整理为格式规整的 Markdown 知识卡片，无缝接入您的个人长效知识体系。",
-          },
-        ],
+        id: "roadmap",
+        title: "安排下一次学习",
+        path: "docs/mvp-roadmap.md",
+        sections: ["产品平台策略（2026-09-23）", "里程碑全景一览"],
       },
     ],
-    faqs: [
-      {
-        question: "Inkdown 会把我的文档或笔记上传到云端吗？",
-        answer:
-          "绝对不会。Inkdown 坚持严格的 Local-First（本地优先）设计准则。所有的文档解析、阅读进度、高亮批注与 OCR 索引 100% 保存在您电脑的本地硬盘中，没有任何云端服务器回传风险。",
-      },
-      {
-        question: "必须配置 AI 才能正常使用阅读器吗？",
-        answer:
-          "不需要。AI 伴读属于完全解耦的可选增强特性。即使不填入任何 API Key，Inkdown 本身也是一款功能强大、启动极快的多格式阅读器与 Markdown 所见即所得编辑器。",
-      },
-      {
-        question: "是否兼容我现有的 Obsidian 或本地 Markdown 笔记库？",
-        answer:
-          "完美兼容。Inkdown 直接基于本地文件系统的纯文本运作，不采用任何私有加密数据库。您可以随时指定现有的笔记文件夹作为工作区并自由修改。",
-      },
-      {
-        question: "如何为 Inkdown 提交 Bug 反馈或新功能建议？",
-        answer:
-          "项目代码在 GitHub 完全开源。您可以前往 GitHub 仓库提交 Issue，或提交 Pull Request 参与代码共建。",
-      },
-    ],
-  },
+  }),
 ];
 
 export function getProductBySlug(slug: string): Product | undefined {
-  return PRODUCTS.find((p) => p.slug === slug);
+  return PRODUCTS.find((product) => product.slug === slug);
 }

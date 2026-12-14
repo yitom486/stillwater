@@ -10,6 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useSiteLocale } from "@/lib/site-i18n";
 
 interface CopyPageMenuProps {
   markdown: string;
@@ -22,12 +23,14 @@ export function CopyPageMenu({
   markdownHref,
   readerHref,
 }: CopyPageMenuProps) {
+  const { t } = useSiteLocale();
+
   async function copyMarkdown() {
     try {
       await navigator.clipboard.writeText(markdown);
-      toast.success("Markdown 已复制");
+      toast.success(t.ideas.copied);
     } catch {
-      toast.error("复制失败，请手动选择正文内容");
+      toast.error("Copy failed");
     }
   }
 
@@ -37,14 +40,14 @@ export function CopyPageMenu({
         render={<Button variant="outline" size="sm" className="gap-2" />}
       >
         <Copy className="h-3.5 w-3.5" />
-        <span className="hidden sm:inline">Copy page</span>
+        <span className="sr-only sm:not-sr-only">{t.post.copyArticle}</span>
         <ChevronDown className="h-3 w-3 opacity-60" />
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuItem onClick={copyMarkdown} className="gap-2">
           <Copy className="h-4 w-4" />
-          复制 Markdown
+          {t.post.copyMarkdown}
         </DropdownMenuItem>
         {markdownHref && (
           <DropdownMenuItem
@@ -52,7 +55,7 @@ export function CopyPageMenu({
             render={<a href={markdownHref} target="_blank" rel="noreferrer" />}
           >
             <FileText className="h-4 w-4" />
-            查看纯 Markdown
+            {t.post.viewMarkdown}
           </DropdownMenuItem>
         )}
         {readerHref && (
@@ -61,7 +64,7 @@ export function CopyPageMenu({
             render={<a href={readerHref} target="_blank" rel="noreferrer" />}
           >
             <BookOpen className="h-4 w-4" />
-            分段阅读（AI 友好）
+            {t.post.readerModeAi}
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>

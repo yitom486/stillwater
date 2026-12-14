@@ -1,18 +1,13 @@
 import { useLocation } from "@tanstack/react-router";
-import { motion } from "framer-motion";
+import { useEffect, useState } from "react";
 import Link from "@/components/compat/app-link";
+import { LanguageToggle } from "@/components/language-toggle";
 import { CommandMenu } from "@/components/public/common/command-menu";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { siteConfig } from "@/config/site";
+import { MenuArray } from "@/config/menu";
+import { useSiteLocale } from "@/lib/site-i18n";
 import { cn } from "@/lib/utils";
 import { MobileNav } from "./nav-menu";
-
-const NAV_ITEMS = [
-  { label: "专栏", href: "/posts/articles/categories", match: "/posts/articles" },
-  { label: "想法", href: "/posts/ideas", match: "/posts/ideas" },
-  { label: "项目", href: "/projects", match: "/projects" },
-  { label: "关于", href: "/about", match: "/about" },
-] as const;
 
 export function BrandMark({ className }: { className?: string }) {
   return (
@@ -44,55 +39,78 @@ export function BrandMark({ className }: { className?: string }) {
 }
 
 export function Header() {
+  const { t } = useSiteLocale();
   const pathname = useLocation({ select: (loc) => loc.pathname });
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const syncScroll = () => setScrolled(window.scrollY > 12);
+    syncScroll();
+    window.addEventListener("scroll", syncScroll, { passive: true });
+    return () => window.removeEventListener("scroll", syncScroll);
+  }, []);
+
+  const navLabel = (link: string, fallback: string) => {
+    if (link.startsWith("/posts/articles")) return t.nav.articles;
+    if (link.startsWith("/posts/ideas")) return t.nav.ideas;
+    if (link.startsWith("/projects")) return t.nav.projects;
+    if (link === "/about") return t.nav.about;
+    return fallback;
+  };
 
   return (
-    <header className="sticky top-3 z-50 w-full px-4 sm:px-6">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 rounded-full border border-border/65 bg-background/80 px-3.5 shadow-[0_6px_28px_-14px_rgba(0,0,0,0.22)] backdrop-blur-xl transition-colors sm:px-5">
-        <div className="flex items-center gap-2">
+    <header
+      className={cn(
+        "vt-site-header sticky top-0 z-50 transition-[background-color,backdrop-filter] duration-200",
+        scrolled ? "bg-background/82 backdrop-blur-md" : "bg-transparent",
+      )}
+    >
+      <div
+        className={cn(
+          "mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 border-b px-4 transition-colors duration-200 sm:px-8 md:h-18",
+          scrolled ? "border-border/65" : "border-transparent",
+        )}
+      >
+        <div className="flex items-center gap-1.5">
           <div className="md:hidden">
             <MobileNav />
           </div>
-          <Link href="/" className="group flex shrink-0 items-center gap-2.5">
-            <BrandMark className="text-primary transition-transform duration-500 group-hover:scale-105" />
-            <span className="font-serif text-[17px] font-semibold tracking-tight text-foreground">
-              {siteConfig.name}
-            </span>
+          <Link
+            href="/"
+            className="flex items-center gap-2 whitespace-nowrap font-serif text-lg font-semibold"
+          >
+            <BrandMark className="text-primary" />
+            {t.brandName}
           </Link>
         </div>
-
         <nav
-          aria-label="主导航"
-          className="hidden items-center gap-1 rounded-full bg-muted/50 p-1 md:flex"
+          aria-label="Primary"
+          className="hidden items-center gap-8 md:flex lg:gap-11"
         >
-          {NAV_ITEMS.map((item) => {
-            const active = pathname.startsWith(item.match);
+          {MenuArray.filter((item) => item.link !== "/").map((item) => {
+            const active = pathname.startsWith(
+              item.link.replace(/\/categories$/, ""),
+            );
             return (
               <Link
-                key={item.href}
-                href={item.href}
+                key={item.link}
+                href={item.link}
+                aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative rounded-full px-4 py-1.5 text-sm transition-colors",
+                  "border-b py-2 text-sm tracking-widest transition-colors hover:text-primary",
                   active
-                    ? "font-medium text-foreground"
-                    : "text-muted-foreground hover:text-foreground",
+                    ? "border-seal text-foreground"
+                    : "border-transparent text-muted-foreground",
                 )}
               >
-                {active && (
-                  <motion.span
-                    layoutId="header-nav-pill"
-                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                    className="absolute inset-0 -z-10 rounded-full bg-background shadow-xs ring-1 ring-border/60"
-                  />
-                )}
-                {item.label}
+                {navLabel(item.link, item.title)}
               </Link>
             );
           })}
         </nav>
-
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1">
           <CommandMenu />
+          <LanguageToggle />
           <ThemeToggle />
         </div>
       </div>

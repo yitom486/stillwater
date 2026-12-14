@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { List } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { useSiteLocale } from "@/lib/site-i18n";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
 import {
@@ -43,10 +44,7 @@ function useActiveHeading(toc: TocItem[]) {
       (entries) => {
         const visible = entries
           .filter((entry) => entry.isIntersecting)
-          .sort(
-            (a, b) =>
-              a.boundingClientRect.top - b.boundingClientRect.top,
-          );
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
 
         if (visible[0]) {
           setActiveId(visible[0].target.id);
@@ -95,7 +93,7 @@ function TocList({
               className={cn(
                 "block border-l py-1.5 pr-2 text-[13px] leading-5 transition-colors",
                 isActive
-                  ? "border-emerald-500 font-medium text-foreground"
+                  ? "border-primary font-medium text-foreground"
                   : "border-border/60 text-muted-foreground hover:border-border hover:text-foreground",
               )}
             >
@@ -113,9 +111,11 @@ export function TableOfContents({
   className,
   mode = "sidebar",
 }: TableOfContentsProps) {
+  const { t } = useSiteLocale();
   const { activeId, setActiveId } = useActiveHeading(toc);
   const listRef = useRef<HTMLDivElement>(null);
-  const title = "On this page";
+  const title = t.post.tocTitle;
+  const [open, setOpen] = useState(false);
 
   // 目录较长时，让当前高亮的标题保持在目录可视范围内。
   // 只滚动目录容器本身：scrollIntoView 会连带滚动页面，打断阅读。
@@ -132,7 +132,10 @@ export function TableOfContents({
     const top = link.offsetTop;
     const bottom = top + link.offsetHeight;
     if (top < container.scrollTop + margin) {
-      container.scrollTo({ top: Math.max(0, top - margin), behavior: "smooth" });
+      container.scrollTo({
+        top: Math.max(0, top - margin),
+        behavior: "smooth",
+      });
     } else if (bottom > container.scrollTop + container.clientHeight - margin) {
       container.scrollTo({
         top: bottom - container.clientHeight + margin,
@@ -145,7 +148,7 @@ export function TableOfContents({
 
   if (mode === "sheet") {
     return (
-      <Sheet>
+      <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger
           render={
             <Button
@@ -156,7 +159,7 @@ export function TableOfContents({
           }
         >
           <List className="h-4 w-4" />
-          <span>目录</span>
+          <span>{t.post.tocShort}</span>
         </SheetTrigger>
 
         <SheetContent side="right" className="w-[320px] pt-12">
@@ -174,7 +177,10 @@ export function TableOfContents({
             <TocList
               toc={toc}
               activeId={activeId}
-              onSelect={setActiveId}
+              onSelect={(id) => {
+                setActiveId(id);
+                setOpen(false);
+              }}
             />
           </ScrollArea>
         </SheetContent>

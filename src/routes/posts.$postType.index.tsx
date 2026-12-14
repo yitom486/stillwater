@@ -25,10 +25,10 @@ export const Route = createFileRoute("/posts/$postType/")({
   },
   head: () => ({
     meta: [
-      { title: `想法 | ${siteConfig.name}` },
+      { title: `随笔 | ${siteConfig.name}` },
       {
         name: "description",
-        content: "碎片化的技术随想与灵感记录，单篇即读，按领域浏览。",
+        content: "按主题翻阅技术、阅读与生活随笔。",
       },
     ],
   }),

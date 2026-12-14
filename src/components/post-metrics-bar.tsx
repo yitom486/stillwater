@@ -1,12 +1,14 @@
 import { Eye, Heart } from "lucide-react";
 import { useEffect, useState } from "react";
 import { apiClient } from "@/lib/rpc";
+import { useSiteLocale } from "@/lib/site-i18n";
 
 interface PostMetricsBarProps {
   slug: string;
 }
 
 export function PostMetricsBar({ slug }: PostMetricsBarProps) {
+  const { t } = useSiteLocale();
   const [views, setViews] = useState<number | null>(null);
   const [likes, setLikes] = useState<number | null>(null);
   const [liked, setLiked] = useState(false);
@@ -62,12 +64,13 @@ export function PostMetricsBar({ slug }: PostMetricsBarProps) {
     <div className="flex items-center gap-4 text-sm text-muted-foreground">
       <span className="inline-flex items-center gap-1.5">
         <Eye className="h-4 w-4" />
-        <span>{views ?? "—"} 次阅读</span>
+        <span>{views === null ? "—" : t.post.viewsLabel(views)}</span>
       </span>
       <button
         type="button"
         onClick={handleLike}
         disabled={liked}
+        aria-label={t.post.likeAria}
         className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 font-mono text-xs transition-colors ${
           liked
             ? "border-seal/60 bg-seal/10 text-seal"

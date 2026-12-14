@@ -5,18 +5,20 @@ import { useMemo, useState } from "react";
 import { PostCard } from "@/components/public/post/views/post-card";
 import { siteConfig } from "@/config/site";
 import { getAllPublishedPosts } from "@/lib/content";
+import { useSiteLocale } from "@/lib/site-i18n";
 
 export const Route = createFileRoute("/search")({
   validateSearch: (search: Record<string, unknown>) => ({
     search: typeof search.search === "string" ? search.search : undefined,
   }),
   head: () => ({
-    meta: [{ title: `搜索 | ${siteConfig.name}` }],
+    meta: [{ title: `Search | ${siteConfig.name}` }],
   }),
   component: SearchPage,
 });
 
 function SearchPage() {
+  const { t } = useSiteLocale();
   const { search: initialQuery = "" } = Route.useSearch();
   const [query, setQuery] = useState(initialQuery);
   const allPosts = useMemo(() => getAllPublishedPosts(), []);
@@ -45,8 +47,8 @@ function SearchPage() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜索文章标题、摘要、专栏或标签..."
-            className="w-full rounded-xl border border-border bg-card py-3 pl-11 pr-4 text-sm outline-none transition-colors focus:border-emerald-500/60"
+            placeholder={t.search.placeholder}
+            className="w-full rounded-xl border border-border bg-card py-3 pl-11 pr-4 text-sm outline-none transition-colors focus:border-primary/60"
           />
         </div>
       </div>
@@ -54,27 +56,25 @@ function SearchPage() {
       {!query.trim() ? (
         <div className="flex min-h-[35vh] flex-col items-center justify-center p-8 text-center">
           <AlertCircle className="mb-4 h-12 w-12 text-muted-foreground opacity-50" />
-          <h2 className="mb-2 text-xl font-semibold">请输入搜索关键词</h2>
+          <h2 className="mb-2 text-xl font-semibold">{t.search.title}</h2>
           <p className="text-muted-foreground">
-            纯前端即时模糊检索，覆盖全站 {allPosts.length} 篇已发布内容
+            {t.home.postsCount(allPosts.length)}
           </p>
         </div>
       ) : matchedPosts.length === 0 ? (
         <div className="flex min-h-[35vh] flex-col items-center justify-center p-8 text-center">
           <SearchX className="mb-4 h-12 w-12 text-muted-foreground opacity-50" />
-          <h2 className="mb-2 text-xl font-semibold">未找到相关内容</h2>
-          <p className="text-muted-foreground">
-            尝试使用不同的关键词搜索 &quot;{query}&quot;
-          </p>
+          <h2 className="mb-2 text-xl font-semibold">{t.command.empty}</h2>
+          <p className="text-muted-foreground">{t.search.empty}</p>
         </div>
       ) : (
         <div className="space-y-8">
           <div className="flex items-center justify-between">
             <h1 className="text-2xl font-bold tracking-tight">
-              搜索结果: <span className="text-primary">&quot;{query}&quot;</span>
+              <span className="text-primary">&quot;{query}&quot;</span>
             </h1>
             <span className="text-sm text-muted-foreground">
-              共找到 {matchedPosts.length} 篇相关内容
+              {t.search.resultsCount(matchedPosts.length)}
             </span>
           </div>
 

@@ -1,13 +1,16 @@
-import { ArrowLeft, ArrowRight, Maximize2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2, Maximize2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import Link from "@/components/compat/app-link";
 import { PostMetricsBar } from "@/components/post-metrics-bar";
+import { AiSummaryCard } from "@/components/public/post/components/ai-summary-card";
 import { useTheme } from "@/components/theme-provider";
-import { siteConfig } from "@/config/site";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { getSeriesNeighbors, sortSeriesPosts } from "@/lib/article-series";
 import { getPostsByType } from "@/lib/content";
 import type { ContentPost } from "@/lib/content-types";
 import { routes } from "@/lib/routes";
+import { useSiteLocale } from "@/lib/site-i18n";
+import { cn } from "@/lib/utils";
 
 interface HtmlPostViewProps {
   post: ContentPost;
@@ -15,9 +18,25 @@ interface HtmlPostViewProps {
 
 export function HtmlPostView({ post }: HtmlPostViewProps) {
   const { resolvedTheme } = useTheme();
+  const { t } = useSiteLocale();
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const [frameHeight, setFrameHeight] = useState<number>(820);
-  const isFullpage = post.htmlRenderMode === "fullpage";
+  const [frameHeight, setFrameHeight] = useState<number>(720);
+  const [loaded, setLoaded] = useState(false);
+
+  // Lock initial theme into iframe src once per slug so toggling themes syncs
+  // cleanly via postMessage without reloading and wiping interactive state.
+  const [initialThemeBySlug, setInitialThemeBySlug] = useState(() => ({
+    slug: post.slug,
+    theme: resolvedTheme,
+  }));
+
+  useEffect(() => {
+    if (initialThemeBySlug.slug !== post.slug) {
+      setInitialThemeBySlug({ slug: post.slug, theme: resolvedTheme });
+      setLoaded(false);
+      setFrameHeight(720);
+    }
+  }, [post.slug, initialThemeBySlug.slug, resolvedTheme]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -25,12 +44,15 @@ export function HtmlPostView({ post }: HtmlPostViewProps) {
       const data = event.data as
         | { type?: string; slug?: string; height?: number }
         | null;
-      if (
-        data?.type === "stillwater:height" &&
-        data.slug === post.slug &&
+      if (!data || data.slug !== post.slug) return;
+      if (data.type === "stillwater:ready") {
+        setLoaded(true);
+      } else if (
+        data.type === "stillwater:height" &&
         typeof data.height === "number" &&
         Number.isFinite(data.height)
       ) {
+        setLoaded(true);
         setFrameHeight(Math.max(480, Math.ceil(data.height) + 16));
       }
     };
@@ -47,35 +69,68 @@ export function HtmlPostView({ post }: HtmlPostViewProps) {
     );
   }, [resolvedTheme]);
 
+  const handleIframeLoad = () => {
+    setLoaded(true);
+    const win = iframeRef.current?.contentWindow;
+    if (!win) return;
+    win.postMessage(
+      { type: "stillwater:theme", theme: resolvedTheme },
+      window.location.origin,
+    );
+  };
+
   if (!post.htmlUrl) {
     return (
       <div className="container mx-auto py-24 text-center text-muted-foreground">
-        未找到该 HTML 文档的构建产物。
+        {t.htmlPost.missingArtifact}
       </div>
     );
   }
 
-  const iframeSrc = `${post.htmlUrl}?theme=${resolvedTheme}`;
+  const isFullpage = post.htmlRenderMode === "fullpage";
+  const iframeSrc = `${post.htmlUrl}?theme=${initialThemeBySlug.theme}`;
   const backHref = routes.postCategory(post.postType, post.category.slug);
 
   if (isFullpage) {
     return (
       <div className="fixed inset-0 z-50 bg-background">
         <div className="fixed left-4 top-4 z-50 flex items-center gap-2">
-          <Link
-            href={backHref}
-            className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-background/75 px-3.5 py-1.5 text-xs font-medium text-foreground shadow-sm backdrop-blur-md transition-opacity hover:bg-background"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>{siteConfig.name} · 返回</span>
-          </Link>
+          <div className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/80 p-1 shadow-sm backdrop-blur-md">
+            <Link
+              href={backHref}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted/70"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>
+                {t.brandName} · {t.htmlPost.back}
+              </span>
+            </Link>
+            <div className="hidden h-4 w-px bg-border/70 sm:block" />
+            <div className="hidden px-2 sm:block">
+              <PostMetricsBar slug={post.slug} />
+            </div>
+            <ThemeToggle />
+          </div>
         </div>
+
+        {!loaded && (
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-background">
+            <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin text-primary" />
+              <span>{t.htmlPost.loading}</span>
+            </div>
+          </div>
+        )}
 
         <iframe
           ref={iframeRef}
           src={iframeSrc}
           title={post.title}
-          className="h-full w-full border-0"
+          onLoad={handleIframeLoad}
+          className={cn(
+            "h-full w-full border-0 transition-opacity duration-300",
+            loaded ? "opacity-100" : "opacity-0",
+          )}
           sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-forms"
         />
       </div>
@@ -95,9 +150,9 @@ export function HtmlPostView({ post }: HtmlPostViewProps) {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <div className="sticky top-16 z-30 border-b border-border/50 bg-background/85 backdrop-blur-md">
-        <div className="container mx-auto flex h-11 max-w-[1440px] items-center justify-between gap-3 px-4 md:px-6">
-          <div className="flex min-w-0 items-center gap-3 text-xs">
+      <div className="sticky top-16 z-30 border-b border-border/50 bg-background/85 backdrop-blur-md md:top-18">
+        <div className="mx-auto flex h-11 max-w-[1440px] items-center justify-between gap-3 px-4 md:px-6">
+          <div className="flex min-w-0 items-center gap-2.5 text-xs">
             <Link
               href={backHref}
               className="inline-flex shrink-0 items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
@@ -105,13 +160,13 @@ export function HtmlPostView({ post }: HtmlPostViewProps) {
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>{post.category.name}</span>
             </Link>
-            <span className="text-border">/</span>
-            <span className="truncate font-medium text-foreground">
+            <span className="hidden text-border sm:inline">/</span>
+            <span className="hidden truncate font-medium text-foreground sm:inline">
               {post.title}
             </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-4">
+          <div className="flex shrink-0 items-center gap-3 sm:gap-4">
             <div className="hidden sm:block">
               <PostMetricsBar slug={post.slug} />
             </div>
@@ -119,37 +174,56 @@ export function HtmlPostView({ post }: HtmlPostViewProps) {
               href={post.htmlUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-md border border-border/70 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+              className="inline-flex items-center gap-1.5 rounded-full border border-border/70 px-3 py-1 text-xs text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
             >
               <Maximize2 className="h-3 w-3" />
-              <span className="hidden sm:inline">独立全屏</span>
+              <span className="hidden sm:inline">{t.htmlPost.openStandalone}</span>
             </a>
           </div>
         </div>
       </div>
 
-      <div className="w-full flex-1">
+      {post.aiSummary && (
+        <div className="mx-auto w-full max-w-5xl px-4 pt-5 md:px-6">
+          <AiSummaryCard summary={post.aiSummary} />
+        </div>
+      )}
+
+      <div className="relative w-full flex-1">
+        {!loaded && (
+          <div className="pointer-events-none absolute inset-0 z-10 flex min-h-[360px] items-start justify-center bg-background pt-24">
+            <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin text-primary" />
+              <span>{t.htmlPost.loading}</span>
+            </div>
+          </div>
+        )}
+
         <iframe
           ref={iframeRef}
           src={iframeSrc}
           title={post.title}
+          onLoad={handleIframeLoad}
           style={{ height: `${frameHeight}px` }}
-          className="block w-full border-0"
+          className={cn(
+            "block w-full border-0 bg-background transition-[height,opacity] duration-300",
+            loaded ? "opacity-100" : "opacity-0",
+          )}
           sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-forms"
         />
       </div>
 
       {(previous || next) && (
         <div className="border-t border-border/60 bg-background/80">
-          <nav className="container mx-auto grid max-w-5xl gap-4 px-4 py-8 sm:grid-cols-2 md:px-6">
+          <nav className="mx-auto grid max-w-5xl gap-4 px-4 py-8 sm:grid-cols-2 md:px-6">
             {previous ? (
               <Link
                 href={routes.postDetailSlug(post.postType, previous.slug)}
-                className="group rounded-xl border border-border/60 p-4 transition-colors hover:border-emerald-500/40 hover:bg-muted/30"
+                className="group rounded-2xl border border-border/70 bg-card/65 p-4 transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:bg-card"
               >
                 <span className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
                   <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
-                  上一篇
+                  {t.post.previous}
                 </span>
                 <span className="mt-2 line-clamp-2 block text-sm font-medium text-foreground">
                   {previous.title}
@@ -162,10 +236,10 @@ export function HtmlPostView({ post }: HtmlPostViewProps) {
             {next && (
               <Link
                 href={routes.postDetailSlug(post.postType, next.slug)}
-                className="group rounded-xl border border-border/60 p-4 text-right transition-colors hover:border-emerald-500/40 hover:bg-muted/30 sm:col-start-2"
+                className="group rounded-2xl border border-border/70 bg-card/65 p-4 text-right transition-all hover:-translate-y-0.5 hover:border-primary/50 hover:bg-card sm:col-start-2"
               >
                 <span className="flex items-center justify-end gap-1.5 text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
-                  下一篇
+                  {t.post.next}
                   <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                 </span>
                 <span className="mt-2 line-clamp-2 block text-sm font-medium text-foreground">

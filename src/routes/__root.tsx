@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { siteConfig } from "@/config/site";
+import { SiteLocaleProvider, useSiteLocale } from "@/lib/site-i18n";
 import appCss from "@/styles/globals.css?url";
 
 const LazyLostCoordinate3D = lazy(
@@ -55,6 +56,7 @@ export const Route = createRootRoute({
 });
 
 function NotFoundView() {
+  const { t } = useSiteLocale();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
@@ -67,19 +69,19 @@ function NotFoundView() {
           </Suspense>
         </div>
       )}
-      <p className="font-mono text-xs uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+      <p className="font-mono text-xs uppercase tracking-[0.2em] text-primary">
         404 · Lost Coordinate
       </p>
-      <h1 className="mt-3 text-3xl font-bold tracking-tight">页面未找到</h1>
+      <h1 className="mt-3 text-3xl font-bold tracking-tight">{t.notFound.title}</h1>
       <p className="mt-3 max-w-md text-sm text-muted-foreground">
-        这个坐标暂时没有内容，或许它已经移动到了新的专栏。
+        {t.notFound.desc}
       </p>
       <div className="mt-6 flex items-center gap-3">
         <Link href="/">
-          <Button>返回首页</Button>
+          <Button>{t.notFound.backHome}</Button>
         </Link>
         <Link href="/posts/articles/categories">
-          <Button variant="outline">浏览专栏</Button>
+          <Button variant="outline">{t.notFound.browseColumns}</Button>
         </Link>
       </div>
     </div>
@@ -91,10 +93,12 @@ function RootShell() {
     <div className="relative flex min-h-screen flex-col">
       <GlobalBackground />
       <Header />
-      <main className="flex-1">
-        <Outlet />
-      </main>
-      <Footer />
+      <div className="vt-page-content flex flex-1 flex-col">
+        <main className="flex-1">
+          <Outlet />
+        </main>
+        <Footer />
+      </div>
     </div>
   );
 }
@@ -107,12 +111,14 @@ function RootDocument() {
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="antialiased">
-        <ThemeProvider>
-          <TooltipProvider>
-            <RootShell />
-            <Toaster richColors closeButton position="top-right" />
-          </TooltipProvider>
-        </ThemeProvider>
+        <SiteLocaleProvider>
+          <ThemeProvider>
+            <TooltipProvider>
+              <RootShell />
+              <Toaster richColors closeButton position="top-right" />
+            </TooltipProvider>
+          </ThemeProvider>
+        </SiteLocaleProvider>
         <Scripts />
       </body>
     </html>

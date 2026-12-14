@@ -4,12 +4,14 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "guides:sync": "bun scripts/sync-project-guides.ts",
+    "ai:summaries": "bun scripts/generate-ai-summaries.ts",
     "content:build": "bun scripts/build-content.ts",
     "dev": "bun run content:build && vite dev",
     "build": "bun run content:build && vite build",
     "preview": "bun run build && vite preview",
     "typecheck": "tsc --noEmit",
-    "deploy": "bun run build && npx cf deploy"
+    "deploy": "bun run guides:sync && bun run build && npx cf deploy"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

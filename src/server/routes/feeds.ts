@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { getAllPublishedPosts, getCategories } from "@/lib/content";
+import { PRODUCTS } from "@/config/products";
 import { siteConfig } from "@/config/site";
 import type { WorkerEnv } from "../types";
 
@@ -65,6 +66,10 @@ ${items}
       { loc: `${baseUrl}/posts/ideas/categories` },
       { loc: `${baseUrl}/search` },
       { loc: `${baseUrl}/about` },
+      { loc: `${baseUrl}/projects` },
+      ...PRODUCTS.map((product) => ({
+        loc: `${baseUrl}/projects/${product.slug}`,
+      })),
       ...articleCategories.map((cat) => ({
         loc: `${baseUrl}/posts/articles/categories/${cat.slug}`,
       })),

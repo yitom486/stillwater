@@ -1,4 +1,4 @@
-import { Cloud, FileCode2, GitBranch, Layers, Sparkles, Zap } from "lucide-react";
+import { Cloud, FileCode2, Sparkles } from "lucide-react";
 
 export const TECH_STACK = [
   {
@@ -45,26 +45,5 @@ export const TECH_STACK = [
       "Vite 8 + Bun (本地零 Docker 秒起)",
       "GitHub Actions 跨仓联动自动发布",
     ],
-  },
-] as const;
-
-export const FEATURES = [
-  {
-    title: "三轨文档格式",
-    description:
-      "常规长文走 @tanstack/markdown 确定性 AST；复杂交互演示与公式走构建期预编译 MDX；自由视觉作品直接托管完整 .html 单页。",
-    icon: Layers,
-  },
-  {
-    title: "权限完全交由 GitHub",
-    description:
-      "彻底移除用户系统、密码登录与管理后台。谁拥有内容仓库的写入权限，谁就能发布文章，系统零认证攻击面。",
-    icon: GitBranch,
-  },
-  {
-    title: "零 VPS · 零 Docker",
-    description:
-      "从重型全栈容器架构重构为纯 TypeScript 边缘应用：本地单条 bun run dev 秒起，线上运行在 Cloudflare 全球边缘节点。",
-    icon: Zap,
   },
 ] as const;

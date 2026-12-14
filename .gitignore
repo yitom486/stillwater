@@ -10,5 +10,6 @@ src/routeTree.gen.ts
 src/content-generated/
 public/content-media/
 public/content-html/
+public/project-guides.sha256
 worker-configuration.d.ts
 *.log

@@ -1,6 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Pause, Play } from "lucide-react";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { Button } from "@/components/ui/button";
 import { useTheme } from "@/components/theme-provider";
 
 const SAMPLE_COUNT = 256;
@@ -28,10 +36,15 @@ interface FourierModel {
 }
 
 /**
- * 三个目标图形，对应站点的三层含义：书写 · 生长 · 推导。
+ * 默认绘制水滴，展开后仍可尝试书写、生长与推导三种轨迹。
  * 以 100×100 坐标系描述的单条闭合 SVG 路径，运行时用 getPointAtLength 等弧长采样。
  */
 const SHAPES = [
+  {
+    key: "water",
+    label: "水滴",
+    d: "M50 96 C28 96 16 79 21 60 C25 44 43 24 50 4 C57 24 75 44 79 60 C84 79 72 96 50 96 Z",
+  },
   {
     key: "nib",
     label: "笔尖 · 书写",
@@ -77,7 +90,11 @@ function samplePath(d: string): Point[] {
 function buildFourierModel(targetPath: Point[]): FourierModel {
   const coefficients: ComplexCoefficient[] = [];
 
-  for (let frequencyIndex = 0; frequencyIndex < SAMPLE_COUNT; frequencyIndex++) {
+  for (
+    let frequencyIndex = 0;
+    frequencyIndex < SAMPLE_COUNT;
+    frequencyIndex++
+  ) {
     let real = 0;
     let imaginary = 0;
 
@@ -120,7 +137,11 @@ function getModels() {
 }
 
 /** 前 N 项本轮在 t 时刻的端点 */
-function evaluate(coefficients: ComplexCoefficient[], harmonics: number, t: number): Point {
+function evaluate(
+  coefficients: ComplexCoefficient[],
+  harmonics: number,
+  t: number,
+): Point {
   let x = 0;
   let y = 0;
   for (let index = 0; index < harmonics; index++) {
@@ -137,7 +158,11 @@ function approximationError(model: FourierModel, harmonics: number) {
   const stride = 4;
   let total = 0;
   for (let index = 0; index < SAMPLE_COUNT; index += stride) {
-    const point = evaluate(model.coefficients, harmonics, (TAU * index) / SAMPLE_COUNT);
+    const point = evaluate(
+      model.coefficients,
+      harmonics,
+      (TAU * index) / SAMPLE_COUNT,
+    );
     const target = model.targetPath[index];
     total += Math.hypot(point.x - target.x, point.y - target.y);
   }
@@ -154,9 +179,9 @@ export function FourierOrbit() {
   // 动画状态保存在 ref 中：主题切换、拖动滑块都不会让动画从零开始
   const harmonicsRef = useRef(harmonics);
   const shapeRef = useRef(shapeIndex);
-  const phaseRef = useRef(0);
-  const holdUntilRef = useRef(0);
-  const autoCycleRef = useRef(true);
+  const phaseRef = useRef(TAU * 0.32);
+  const settleRef = useRef(0);
+  const [paused, setPaused] = useState(false);
   // 静态模式（减少动效）下的重绘入口，由动画 effect 注册
   const redrawRef = useRef<(() => void) | null>(null);
 
@@ -167,11 +192,10 @@ export function FourierOrbit() {
     [shapeIndex, harmonics],
   );
 
-  const selectShape = (index: number, manual: boolean) => {
+  const selectShape = (index: number) => {
     shapeRef.current = index;
-    phaseRef.current = 0;
-    holdUntilRef.current = 0;
-    if (manual) autoCycleRef.current = false;
+    phaseRef.current = paused ? TAU : 0;
+    settleRef.current = 0;
     setShapeIndex(index);
   };
 
@@ -190,9 +214,8 @@ export function FourierOrbit() {
 
     const models = getModels();
 
-    const prefersReducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const isStatic = () => paused || motion.matches;
     const dark = resolvedTheme !== "light";
 
     const colors = dark
@@ -233,9 +256,10 @@ export function FourierOrbit() {
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
+    let centerY = 0;
     const toScreen = (point: Point, scale: number) => ({
       x: width / 2 + point.x * scale,
-      y: height / 2 - point.y * scale,
+      y: centerY - point.y * scale,
     });
 
     const drawTarget = (model: FourierModel, scale: number) => {
@@ -254,7 +278,12 @@ export function FourierOrbit() {
     };
 
     /** 画出 [0, upTo] 区间的逼近曲线；按当前 N 实时重算，拖动滑块立即生效 */
-    const drawTrace = (model: FourierModel, harmonicCount: number, upTo: number, scale: number) => {
+    const drawTrace = (
+      model: FourierModel,
+      harmonicCount: number,
+      upTo: number,
+      scale: number,
+    ) => {
       const steps = Math.max(2, Math.floor((upTo / TAU) * 360));
       context.beginPath();
       for (let step = 0; step <= steps; step++) {
@@ -276,7 +305,12 @@ export function FourierOrbit() {
       context.restore();
     };
 
-    const drawEpicycles = (model: FourierModel, harmonicCount: number, time: number, scale: number) => {
+    const drawEpicycles = (
+      model: FourierModel,
+      harmonicCount: number,
+      time: number,
+      scale: number,
+    ) => {
       let current: Point = { x: 0, y: 0 };
 
       for (let index = 0; index < harmonicCount; index++) {
@@ -315,131 +349,182 @@ export function FourierOrbit() {
       context.fill();
     };
 
+    // 同一周期内，水滴成形、落下，波纹从落点向外扩散。
+    const drawRipples = (progress: number) => {
+      const radius = Math.min(width * 0.48, height * 0.94);
+      context.save();
+      context.strokeStyle = colors.trace;
+      for (let index = 0; index < 9; index++) {
+        const t = (index + progress) / 9;
+        const r = radius * t;
+        context.beginPath();
+        context.ellipse(width / 2, height * 0.72, r, r * 0.23, 0, 0, TAU);
+        context.globalAlpha = 0.48 * (1 - t) * Math.min(1, 12 * t);
+        context.lineWidth = index % 3 === 0 ? 1.25 : 0.75;
+        context.stroke();
+      }
+      context.restore();
+    };
+
     const render = (now: number) => {
       const delta = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
-
-      if (!prefersReducedMotion && visible) {
-        if (holdUntilRef.current === 0) {
-          phaseRef.current += delta * DRAW_SPEED;
-          if (phaseRef.current >= TAU) {
-            phaseRef.current = TAU;
-            holdUntilRef.current = now + HOLD_MS;
+      const still = isStatic();
+      if (!still) {
+        if (phaseRef.current < TAU) {
+          phaseRef.current = Math.min(
+            TAU,
+            phaseRef.current + delta * DRAW_SPEED,
+          );
+        } else {
+          settleRef.current += (delta * 1000) / HOLD_MS;
+          if (settleRef.current >= 1) {
+            phaseRef.current = 0;
+            settleRef.current = 0;
           }
-        } else if (now >= holdUntilRef.current) {
-          // 停留结束：自动轮播到下一个图形；用户手动选过则重画当前图形
-          const next = autoCycleRef.current
-            ? (shapeRef.current + 1) % SHAPES.length
-            : shapeRef.current;
-          shapeRef.current = next;
-          phaseRef.current = 0;
-          holdUntilRef.current = 0;
-          setShapeIndex(next);
         }
       }
 
       const model = models[shapeRef.current];
-      const harmonicCount = harmonicsRef.current;
-      const scale = Math.min(width, height) * 0.4;
-
+      const water = SHAPES[shapeRef.current].key === "water";
+      const scale = Math.min(width, height) * (water ? 0.245 : 0.39);
+      const phase = motion.matches ? TAU : phaseRef.current;
+      const settling = motion.matches ? 0 : settleRef.current;
       context.clearRect(0, 0, width, height);
-      drawTarget(model, scale);
-
-      if (prefersReducedMotion) {
-        // 静态模式：直接画出完整逼近曲线，并在拖动滑块/切换图形时重绘
-        drawTrace(model, harmonicCount, TAU, scale);
-        return;
+      centerY = height / 2;
+      if (water) {
+        const fall = settling * settling;
+        centerY = height * (0.35 + 0.15 * fall);
+        drawRipples(motion.matches ? 0.65 : (phase / TAU + settling) % 1);
       }
-
-      drawTrace(model, harmonicCount, phaseRef.current, scale);
-      drawEpicycles(model, harmonicCount, phaseRef.current, scale);
-      animationFrame = requestAnimationFrame(render);
+      context.save();
+      context.globalAlpha = 1 - Math.pow(settling, 4);
+      drawTarget(model, scale);
+      drawTrace(model, harmonicsRef.current, phase, scale);
+      if (!motion.matches)
+        drawEpicycles(model, harmonicsRef.current, phase, scale);
+      context.restore();
+      if (visible && !still) animationFrame = requestAnimationFrame(render);
     };
 
-    resize();
-
+    const redraw = () => {
+      cancelAnimationFrame(animationFrame);
+      lastTime = performance.now();
+      render(lastTime);
+    };
     const resizeObserver = new ResizeObserver(() => {
       resize();
-      if (prefersReducedMotion) render(performance.now());
+      redraw();
+    });
+    const visibilityObserver = new IntersectionObserver(([entry]) => {
+      visible = entry?.isIntersecting ?? true;
+      if (visible) redraw();
+      else cancelAnimationFrame(animationFrame);
     });
     resizeObserver.observe(container);
-
-    const visibilityObserver = new IntersectionObserver(
-      ([entry]) => {
-        visible = entry?.isIntersecting ?? true;
-        if (visible && !prefersReducedMotion) {
-          lastTime = performance.now();
-        }
-      },
-      { threshold: 0.05 },
-    );
     visibilityObserver.observe(container);
-
-    if (prefersReducedMotion) {
-      redrawRef.current = () => render(performance.now());
-      render(performance.now());
-    } else {
-      animationFrame = requestAnimationFrame(render);
-    }
+    motion.addEventListener("change", redraw);
+    redrawRef.current = redraw;
 
     return () => {
       redrawRef.current = null;
+      motion.removeEventListener("change", redraw);
       cancelAnimationFrame(animationFrame);
       resizeObserver.disconnect();
       visibilityObserver.disconnect();
     };
-    // 动画模式通过 ref 读取最新的 N 与图形，只在主题变化时重建
-  }, [resolvedTheme]);
+  }, [resolvedTheme, paused]);
 
   return (
-    <div className="flex w-full flex-col gap-4">
-      <div ref={containerRef} className="relative aspect-square w-full">
+    <div className="relative">
+      <div
+        ref={containerRef}
+        className="relative h-36 sm:h-auto sm:aspect-[5/4]"
+      >
         <canvas
           ref={canvasRef}
           className="pointer-events-none absolute inset-0 h-full w-full"
           role="img"
-          aria-label={`傅里叶本轮正在用 ${harmonics} 个旋转向量画出「${SHAPES[shapeIndex].label}」`}
+          aria-label={`傅里叶曲线 · ${SHAPES[shapeIndex].label}，${harmonics} 个旋转向量`}
         />
       </div>
+      <div className="relative mx-auto max-w-sm">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="absolute right-0 top-0 text-muted-foreground motion-reduce:hidden"
+          onClick={() => setPaused(!paused)}
+          aria-label={paused ? "播放动画" : "暂停动画"}
+        >
+          {paused ? (
+            <Play className="size-3.5" />
+          ) : (
+            <Pause className="size-3.5" />
+          )}
+        </Button>
+        <Accordion>
+          <AccordionItem value="fourier">
+            <AccordionTrigger className="mx-auto h-8 flex-none items-center gap-1.5 px-2 py-1 text-xs font-normal tracking-widest text-muted-foreground">
+              探索曲线
+            </AccordionTrigger>
+            <AccordionContent className="pt-3">
+              <p className="text-center text-xs leading-6 text-muted-foreground">
+                多个旋转向量相加，描出一条闭合曲线。改变向量数
+                N，观察轮廓与误差的变化。
+              </p>
+              <div className="flex flex-col gap-3 font-mono text-xs text-muted-foreground">
+                <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
+                  <label
+                    htmlFor="fourier-harmonics"
+                    className="text-foreground/80"
+                  >
+                    向量数 N
+                  </label>
+                  <input
+                    id="fourier-harmonics"
+                    type="range"
+                    min={1}
+                    max={MAX_HARMONICS}
+                    step={1}
+                    value={harmonics}
+                    onChange={(event) =>
+                      setHarmonics(Number(event.target.value))
+                    }
+                    className="min-w-0 w-full cursor-pointer accent-primary"
+                    aria-describedby="fourier-error"
+                  />
+                  <output
+                    id="fourier-error"
+                    htmlFor="fourier-harmonics"
+                    className="min-w-[10ch] text-right tabular-nums text-foreground/80"
+                  >
+                    {String(harmonics).padStart(2, " ")} · 误差{" "}
+                    {error.toFixed(1)}%
+                  </output>
+                </div>
 
-      <div className="flex flex-col gap-3 font-mono text-xs text-muted-foreground">
-        <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3">
-          <label htmlFor="fourier-harmonics" className="text-foreground/80">
-            N
-          </label>
-          <input
-            id="fourier-harmonics"
-            type="range"
-            min={1}
-            max={MAX_HARMONICS}
-            step={1}
-            value={harmonics}
-            onChange={(event) => setHarmonics(Number(event.target.value))}
-            className="w-full cursor-pointer accent-primary"
-            aria-describedby="fourier-error"
-          />
-          <output
-            id="fourier-error"
-            htmlFor="fourier-harmonics"
-            className="min-w-[10ch] text-right tabular-nums text-foreground/80"
-          >
-            {String(harmonics).padStart(2, " ")} · 误差 {error.toFixed(1)}%
-          </output>
-        </div>
-
-        <div className="flex flex-wrap justify-center gap-1.5" role="group" aria-label="切换目标图形">
-          {SHAPES.map((shape, index) => (
-            <button
-              key={shape.key}
-              type="button"
-              aria-pressed={index === shapeIndex}
-              onClick={() => selectShape(index, true)}
-              className="rounded-full border border-border/70 bg-background/60 px-3 py-1 font-sans text-xs backdrop-blur-sm transition-all hover:border-primary/50 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:border-primary/70 aria-pressed:bg-primary/12 aria-pressed:text-foreground cursor-pointer"
-            >
-              {shape.label}
-            </button>
-          ))}
-        </div>
+                <div
+                  className="flex flex-wrap justify-center gap-1.5"
+                  role="group"
+                  aria-label="切换目标图形"
+                >
+                  {SHAPES.map((shape, index) => (
+                    <Button
+                      key={shape.key}
+                      variant="ghost"
+                      size="sm"
+                      aria-pressed={index === shapeIndex}
+                      onClick={() => selectShape(index)}
+                      className="h-9 px-2 font-sans text-xs aria-pressed:bg-accent aria-pressed:text-primary"
+                    >
+                      {shape.label}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>
       </div>
     </div>
   );

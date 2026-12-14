@@ -24,6 +24,12 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Test project guide selection
+        run: bun test scripts/project-guide.test.ts
+
+      - name: Sync public project guides
+        run: bun run guides:sync
+
       - name: Build content and Worker bundle
         run: bun run build
 

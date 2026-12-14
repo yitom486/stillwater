@@ -33,6 +33,34 @@ bun run preview            # 本地预览构建后的 Worker
 bun run deploy             # 使用 cf CLI 部署到 Cloudflare Workers
 ```
 
+## 造物文档
+
+站内短导读放在 `src/project-guides/<项目>/<章节 ID>.md`。章节顺序、标题和公开来源由 `src/config/products.ts` 中的 `documents` 指定。同步只读取四个项目的 `master` 分支，每个项目固定到一次提交。
+
+| 项目 | 优先读取的 `docs/user-guide/` 文件 | 专用文件尚未建立时的节选来源 |
+| --- | --- | --- |
+| Montree | `start.md`、01 至 06 号 Markdown 文件 | 首篇可回退到 `README.md`，编号文件缺失时停止同步 |
+| Dawnsight | `start.md`、`notes.md`、`chapters.md` | `README.md`、`ROADMAP.md` |
+| AutumnFlow | `start.md`、`workspace.md`、`approvals.md` | `README.md`、`docs/06_current_architecture.md`、`CHANGELOG.md` |
+| LexDistill | `start.md`、`review.md`、`roadmap.md` | `README.md`、`docs/learner-model.md`、`docs/mvp-roadmap.md` |
+
+专用文件会全文展示，只放可公开发布的内容。仅当专用文件返回 404 时才使用已配置的节选。每段从 `sections` 中指定的标题开始，包含子标题，遇到同级或更高层级标题结束。标题缺失、重名或下载异常会中止同步。新增章节要同时登记 ID 和站内导读，未登记的文件不会自动发布。
+
+本地先运行 `bun run guides:sync`，再运行 `bun run dev` 或 `bun run build`。快照保存在 `src/content-generated/project-guides/`，无需提交。没有快照时仍可离线阅读站内导读。
+
+在提交前可以从四个本地工作目录预览。目录名应与仓库名相同，顺序不限。
+
+```bash
+bun run guides:sync --local ../montree ../../rust/dawnsight ../autumnflow ../lexdistill
+bun run dev
+```
+
+本地预览会标明来源。运行 `bun run guides:sync` 可恢复 GitHub 快照。按章节 ID 命名的上手教程直接显示正文，编号参考文档和节选可在导读下方展开。相互引用时使用相对链接，例如 `[下一节](./review.md)`，站内会自动跳到已登记的章节。
+
+CI 和部署工作流在构建前同步。Stillwater 每天北京时间 10:23 和 22:23 检查四个公开仓库。定时任务对比已发布的 `/project-guides.sha256`，只有站内文档变化才构建并发布。读取线上摘要失败会停止本次检查。首次正常部署会生成摘要。无需在源仓库配置 Webhook 或密钥。
+
+需要立即刷新时，手动运行 Stillwater 部署工作流即可。原有的 `project-docs-updated` 事件入口仍可使用。
+
 ## 首次上线 Cloudflare
 
 1. 安装或登录 Cloudflare CLI：`npx cf auth login`

@@ -14,6 +14,7 @@ import {
 interface TanStackMarkdownRendererProps {
   document: MarkdownDocument;
   articleClassName?: string;
+  allowHtml?: boolean;
 }
 
 type MarkdownPreProps = React.ComponentPropsWithoutRef<"pre"> & {
@@ -32,8 +33,7 @@ function extractCodeElement(children: React.ReactNode) {
     | undefined;
 
   return {
-    code:
-      typeof child?.props.children === "string" ? child.props.children : "",
+    code: typeof child?.props.children === "string" ? child.props.children : "",
     className: child?.props.className ?? "",
   };
 }
@@ -169,12 +169,13 @@ const markdownComponents: MarkdownComponents = {
 export function TanStackMarkdownRenderer({
   document,
   articleClassName,
+  allowHtml = true,
 }: TanStackMarkdownRendererProps) {
   return (
     <article className={cn(articleClassName, "markdown-body")}>
       <Markdown
         components={markdownComponents}
-        allowHtml
+        allowHtml={allowHtml}
         headingAnchors={{
           content: "#",
           className: "heading-anchor",

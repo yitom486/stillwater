@@ -5,6 +5,7 @@ import Link from "@/components/compat/app-link";
 import type { ApiData, PostShortResponse } from "@/lib/legacy-types";
 import { getSafeImageUrl, getThumbnailUrl } from "@/lib/media-utils";
 import { routes } from "@/lib/routes";
+import { useSiteLocale } from "@/lib/site-i18n";
 import { cn } from "@/lib/utils";
 
 export interface IdeaDomain {
@@ -38,6 +39,7 @@ export function IdeaStreamView({
   totalCount,
   initialDomain = "all",
 }: IdeaStreamViewProps) {
+  const { t } = useSiteLocale();
   const [selectedDomain, setSelectedDomain] = useState<string>(initialDomain);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -69,31 +71,32 @@ export function IdeaStreamView({
 
   return (
     <div className="min-h-screen">
-      <div className="mx-auto max-w-6xl px-5 py-12 sm:px-8 lg:py-16">
-        <header className="max-w-2xl space-y-3 border-b border-border/70 pb-8">
-          <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
+      <div className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12 lg:py-16">
+        <header className="max-w-2xl space-y-2.5 border-b border-border/70 pb-6 sm:space-y-3 sm:pb-8">
+          <div className="hidden items-center gap-2 font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground sm:flex">
             <span className="h-1.5 w-1.5 rounded-full bg-seal" />
-            <span>Ideas · Notes Stream</span>
+            <span>Essays</span>
           </div>
           <h1 className="font-serif text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-            想法流
+            {t.ideas.title}
           </h1>
           <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-            共 {totalCount} 篇随想与深度漫笔。按领域自由翻阅，每一篇都独立成篇。
+            {t.ideas.subtitle(totalCount)}
           </p>
         </header>
 
-        {/* 发丝分割领域筛选栏 */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-border/70 py-4">
+        {/* 发丝分割领域筛选栏（移动端横向单行滑动，桌面端自动换行） */}
+        <div className="-mx-5 flex flex-nowrap items-center gap-2 overflow-x-auto border-b border-border/70 px-5 py-3.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:py-4">
           {visibleDomains.map((domain) => {
             const active = domain.slug === selectedDomain;
             return (
               <button
                 key={domain.slug}
+                aria-pressed={active}
                 type="button"
                 onClick={() => setSelectedDomain(domain.slug)}
                 className={cn(
-                  "inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs transition-all cursor-pointer",
+                  "inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs transition-all cursor-pointer",
                   active
                     ? "border-foreground bg-foreground text-background shadow-xs"
                     : "border-border/75 bg-card/60 text-muted-foreground hover:border-primary/50 hover:text-foreground",
@@ -108,7 +111,7 @@ export function IdeaStreamView({
                 ) : domain.icon ? (
                   <span>{domain.icon}</span>
                 ) : null}
-                <span>{domain.name}</span>
+                <span>{domain.slug === "all" ? t.ideas.allDomains : domain.name}</span>
                 <span
                   className={cn(
                     "font-mono text-[10px] tabular-nums",
@@ -143,32 +146,32 @@ export function IdeaStreamView({
             const isCopied = copiedId === post.id;
 
             return (
-              <article key={post.id} className="group py-7 first:pt-2">
+              <article key={post.id} className="group py-5 first:pt-2 sm:py-7">
                 <Link
                   href={routes.postDetailSlug(post.postType, post.slug)}
-                  className="grid grid-cols-1 items-start gap-6 md:grid-cols-[minmax(0,1fr)_220px]"
+                  className="grid grid-cols-1 items-start gap-4 sm:gap-6 md:grid-cols-[minmax(0,1fr)_220px]"
                 >
-                  <div className="min-w-0 space-y-3">
-                    <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground">
+                  <div className="min-w-0 space-y-2.5 sm:space-y-3">
+                    <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-muted-foreground">
                       <span className="text-primary">{post.categoryName}</span>
                       <span>·</span>
                       <span className="tabular-nums">
                         {post.publishedAt?.slice(0, 10) ?? ""}
                       </span>
                       <span>·</span>
-                      <span>{post.readingTime} min</span>
+                      <span>{t.home.readingMinutes(post.readingTime)}</span>
                       {post.format === "html" && (
                         <>
-                          <span>·</span>
-                          <span className="rounded-full border border-seal/45 px-2 py-0 text-[10px] text-seal">
+                          <span className="hidden sm:inline">·</span>
+                          <span className="hidden rounded-full border border-seal/45 px-2 py-0 text-[10px] text-seal sm:inline">
                             HTML
                           </span>
                         </>
                       )}
                       {post.enableJsx && (
                         <>
-                          <span>·</span>
-                          <span className="rounded-full border border-primary/40 px-2 py-0 text-[10px] text-primary">
+                          <span className="hidden sm:inline">·</span>
+                          <span className="hidden rounded-full border border-primary/40 px-2 py-0 text-[10px] text-primary sm:inline">
                             互动 MDX
                           </span>
                         </>
@@ -180,17 +183,17 @@ export function IdeaStreamView({
                     </h2>
 
                     {post.excerpt && (
-                      <p className="line-clamp-3 text-sm leading-[1.85] text-muted-foreground">
+                      <p className="line-clamp-2 text-sm leading-[1.8] text-muted-foreground sm:line-clamp-3 sm:leading-[1.85]">
                         {post.excerpt}
                       </p>
                     )}
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <div className="hidden flex-wrap items-center justify-between gap-3 pt-1 sm:flex">
                       <div className="flex flex-wrap gap-1.5">
                         {post.tags.slice(0, 4).map((tag) => (
                           <span
                             key={tag.id}
-                            className="rounded-full border border-border/65 bg-muted/40 px-2.5 py-0.5 font-mono text-[11px] text-muted-foreground"
+                            className="rounded-full border border-border/65 bg-muted/40 px-2.5 py-0.5 font-mono text-xs text-muted-foreground"
                           >
                             #{tag.name}
                           </span>
@@ -207,17 +210,17 @@ export function IdeaStreamView({
                           {isCopied ? (
                             <>
                               <Check className="h-3.5 w-3.5 text-primary" />
-                              <span>已复制</span>
+                              <span>{t.ideas.copied}</span>
                             </>
                           ) : (
                             <>
                               <Copy className="h-3.5 w-3.5" />
-                              <span>分享</span>
+                              <span>{t.ideas.share}</span>
                             </>
                           )}
                         </button>
                         <span className="inline-flex items-center gap-1 text-foreground/75 transition-colors group-hover:text-primary">
-                          <span>阅读</span>
+                          <span>{t.ideas.read}</span>
                           <ArrowUpRight className="h-3.5 w-3.5" />
                         </span>
                       </div>

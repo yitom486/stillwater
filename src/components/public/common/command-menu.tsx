@@ -3,17 +3,18 @@ import { useNavigate } from "@tanstack/react-router";
 import {
   FileText,
   FolderKanban,
+  Info,
   Laptop,
   Layers,
   Lightbulb,
   Moon,
   Search,
   Sun,
-  User,
 } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
 import {
+  Command,
   CommandDialog,
   CommandEmpty,
   CommandGroup,
@@ -23,8 +24,10 @@ import {
   CommandSeparator,
 } from "@/components/ui/command";
 import { getSearchIndex } from "@/lib/content";
+import { useSiteLocale } from "@/lib/site-i18n";
 
 export function CommandMenu() {
+  const { t } = useSiteLocale();
   const [open, setOpen] = React.useState(false);
   const navigate = useNavigate();
   const { setTheme } = useTheme();
@@ -57,83 +60,106 @@ export function CommandMenu() {
         variant="outline"
         size="sm"
         onClick={() => setOpen(true)}
-        className="flex h-9 items-center justify-between gap-2.5 rounded-full border-border/70 bg-muted/45 px-3 text-xs font-normal text-muted-foreground shadow-none transition-colors hover:border-primary/50 hover:bg-muted/70 sm:min-w-[148px] md:min-w-[180px]"
+        className="h-9 w-9 border-transparent bg-transparent px-0 font-normal text-muted-foreground sm:w-auto sm:gap-4 sm:border-border/70 sm:px-3"
+        aria-label={t.nav.search}
       >
         <span className="flex min-w-0 items-center gap-2">
           <Search className="h-3.5 w-3.5 shrink-0 opacity-65" />
-          <span className="truncate">搜索文章...</span>
+          <span className="hidden sm:inline">{t.nav.searchPlaceholder}</span>
         </span>
         <kbd className="pointer-events-none hidden h-5 shrink-0 select-none items-center gap-0.5 rounded-full border border-border/70 bg-background/85 px-1.5 font-mono text-[10px] font-medium text-muted-foreground sm:inline-flex">
           <span>⌘</span>K
         </kbd>
       </Button>
 
-      <CommandDialog open={open} onOpenChange={setOpen}>
-        <CommandInput placeholder="输入关键词搜索页面、文章或命令..." />
-        <CommandList>
-          <CommandEmpty>未找到相关结果。</CommandEmpty>
+      <CommandDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={t.command.title}
+        description={t.command.description}
+        className="top-[15vh] sm:max-w-xl"
+      >
+        <Command label={t.command.title}>
+          <CommandInput placeholder={t.command.inputPlaceholder} />
+          <CommandList>
+            <CommandEmpty>{t.command.empty}</CommandEmpty>
 
-          <CommandGroup heading="核心导航">
-            <CommandItem onSelect={() => runCommand(() => go("/"))}>
-              <FileText className="mr-2 h-4 w-4" />
-              <span>首页 (Home)</span>
-            </CommandItem>
-            <CommandItem onSelect={() => runCommand(() => go("/posts/articles/categories"))}>
-              <Layers className="mr-2 h-4 w-4" />
-              <span>专栏合集 (Categories)</span>
-            </CommandItem>
-            <CommandItem onSelect={() => runCommand(() => go("/posts/ideas"))}>
-              <Lightbulb className="mr-2 h-4 w-4" />
-              <span>灵感流 (Ideas &amp; Streams)</span>
-            </CommandItem>
-            <CommandItem onSelect={() => runCommand(() => go("/projects"))}>
-              <FolderKanban className="mr-2 h-4 w-4" />
-              <span>精选项目 (Projects)</span>
-            </CommandItem>
-            <CommandItem onSelect={() => runCommand(() => go("/search"))}>
-              <Search className="mr-2 h-4 w-4" />
-              <span>全文搜索 (Search)</span>
-            </CommandItem>
-            <CommandItem onSelect={() => runCommand(() => go("/about"))}>
-              <User className="mr-2 h-4 w-4" />
-              <span>关于博主 (About)</span>
-            </CommandItem>
-          </CommandGroup>
-
-          <CommandSeparator />
-
-          <CommandGroup heading="快速直达文章">
-            {posts.slice(0, 12).map((item) => (
+            <CommandGroup heading={t.command.coreNav}>
+              <CommandItem onSelect={() => runCommand(() => go("/"))}>
+                <FileText className="mr-2 h-4 w-4" />
+                <span>{t.nav.home}</span>
+              </CommandItem>
               <CommandItem
-                key={`${item.postType}-${item.slug}`}
-                value={`${item.title} ${item.categoryName} ${item.tags.join(" ")}`}
                 onSelect={() =>
-                  runCommand(() => go(`/posts/${item.postType}/${item.slug}`))
+                  runCommand(() => go("/posts/articles/categories"))
                 }
               >
-                <FileText className="mr-2 h-4 w-4 opacity-60" />
-                <span className="truncate">{item.title}</span>
+                <Layers className="mr-2 h-4 w-4" />
+                <span>{t.nav.articles}</span>
               </CommandItem>
-            ))}
-          </CommandGroup>
+              <CommandItem
+                onSelect={() => runCommand(() => go("/posts/ideas"))}
+              >
+                <Lightbulb className="mr-2 h-4 w-4" />
+                <span>{t.nav.ideas}</span>
+              </CommandItem>
+              <CommandItem onSelect={() => runCommand(() => go("/projects"))}>
+                <FolderKanban className="mr-2 h-4 w-4" />
+                <span>{t.nav.projects}</span>
+              </CommandItem>
+              <CommandItem onSelect={() => runCommand(() => go("/search"))}>
+                <Search className="mr-2 h-4 w-4" />
+                <span>{t.command.allSearch}</span>
+              </CommandItem>
+              <CommandItem onSelect={() => runCommand(() => go("/about"))}>
+                <Info className="mr-2 h-4 w-4" />
+                <span>{t.nav.about}</span>
+              </CommandItem>
+            </CommandGroup>
 
-          <CommandSeparator />
+            <CommandSeparator />
 
-          <CommandGroup heading="外观与主题">
-            <CommandItem onSelect={() => runCommand(() => setTheme("light"))}>
-              <Sun className="mr-2 h-4 w-4" />
-              <span>浅色模式 (Light Mode)</span>
-            </CommandItem>
-            <CommandItem onSelect={() => runCommand(() => setTheme("dark"))}>
-              <Moon className="mr-2 h-4 w-4" />
-              <span>深色模式 (Dark Mode)</span>
-            </CommandItem>
-            <CommandItem onSelect={() => runCommand(() => setTheme("system"))}>
-              <Laptop className="mr-2 h-4 w-4" />
-              <span>跟随系统 (System Default)</span>
-            </CommandItem>
-          </CommandGroup>
-        </CommandList>
+            <CommandGroup heading={t.command.quickPosts}>
+              {posts.map((item) => (
+                <CommandItem
+                  key={`${item.postType}-${item.slug}`}
+                  value={`${item.postType}/${item.slug}`}
+                  keywords={[
+                    item.title,
+                    item.categoryName,
+                    item.excerpt,
+                    ...item.tags,
+                  ]}
+                  onSelect={() =>
+                    runCommand(() => go(`/posts/${item.postType}/${item.slug}`))
+                  }
+                >
+                  <FileText className="mr-2 h-4 w-4 opacity-60" />
+                  <span className="truncate">{item.title}</span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+
+            <CommandSeparator />
+
+            <CommandGroup heading={t.command.appearance}>
+              <CommandItem onSelect={() => runCommand(() => setTheme("light"))}>
+                <Sun className="mr-2 h-4 w-4" />
+                <span>{t.command.lightMode}</span>
+              </CommandItem>
+              <CommandItem onSelect={() => runCommand(() => setTheme("dark"))}>
+                <Moon className="mr-2 h-4 w-4" />
+                <span>{t.command.darkMode}</span>
+              </CommandItem>
+              <CommandItem
+                onSelect={() => runCommand(() => setTheme("system"))}
+              >
+                <Laptop className="mr-2 h-4 w-4" />
+                <span>{t.command.systemMode}</span>
+              </CommandItem>
+            </CommandGroup>
+          </CommandList>
+        </Command>
       </CommandDialog>
     </>
   );

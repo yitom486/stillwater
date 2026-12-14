@@ -20,12 +20,12 @@ import remarkMath from "remark-math";
 import { docsMarkdownExtensions } from "@tanstack/markdown/extensions/docs";
 import { parseMarkdown } from "@tanstack/markdown/parser";
 import type {
-  ContentAuthor,
   ContentCategory,
   ContentMedia,
   ContentPost,
   ContentTag,
   HtmlRenderMode,
+  PostAiSummary,
   PostFormat,
   PostSortOrder,
   PostStatus,
@@ -67,6 +67,21 @@ const generatedDir = path.resolve("src/content-generated");
 const generatedMdxDir = path.join(generatedDir, "mdx");
 const publicMediaDir = path.resolve("public/content-media");
 const publicHtmlDir = path.resolve("public/content-html");
+const aiSummariesPath = path.resolve("src/ai-summaries.json");
+
+function loadAiSummaries(): Record<string, PostAiSummary> {
+  if (!existsSync(aiSummariesPath)) return {};
+  try {
+    return JSON.parse(readFileSync(aiSummariesPath, "utf8")) as Record<
+      string,
+      PostAiSummary
+    >;
+  } catch {
+    return {};
+  }
+}
+
+const aiSummariesMap = loadAiSummaries();
 
 const articleExtensions = docsMarkdownExtensions();
 
@@ -123,15 +138,59 @@ function extractHtmlPlainText(html: string): string {
     .trim();
 }
 
+function extractHtmlHeadings(html: string): TocHeading[] {
+  const headings: TocHeading[] = [];
+  const regex = /<h([23])\b([^>]*)>([\s\S]*?)<\/h\1>/gi;
+  let match: RegExpExecArray | null;
+  let idx = 0;
+  while ((match = regex.exec(html)) !== null) {
+    const level = Number(match[1]);
+    const attrs = match[2] ?? "";
+    const title = extractHtmlPlainText(match[3] ?? "");
+    if (!title) continue;
+    const idMatch = attrs.match(/\bid=["']([^"']+)["']/i);
+    const id = idMatch?.[1] || `section-${++idx}`;
+    headings.push({ id, title, level });
+  }
+  return headings;
+}
+
 function buildHtmlBridgeScript(slug: string): string {
   const safeSlug = JSON.stringify(slug);
   return `<script data-stillwater-bridge="1">
 (() => {
   const SLUG = ${safeSlug};
-  const applyTheme = (theme) => {
+  const TOKENS = {
+    light: {
+      bg: "#f8f6f1",
+      fg: "#1d2226",
+      muted: "#646d73",
+      primary: "#2d6a65",
+      border: "#e3dfd6",
+    },
+    dark: {
+      bg: "#0f1417",
+      fg: "#e8e6e0",
+      muted: "#8f9a9e",
+      primary: "#63b3a6",
+      border: "#232c31",
+    },
+  };
+  const applyTheme = (theme, customTokens) => {
     if (theme !== "dark" && theme !== "light") return;
-    document.documentElement.dataset.theme = theme;
-    document.documentElement.classList.toggle("dark", theme === "dark");
+    const root = document.documentElement;
+    root.dataset.theme = theme;
+    root.classList.toggle("dark", theme === "dark");
+    root.style.colorScheme = theme;
+    const palette = customTokens || TOKENS[theme];
+    if (palette) {
+      root.style.setProperty("--sw-theme", theme);
+      if (palette.bg) root.style.setProperty("--sw-bg", palette.bg);
+      if (palette.fg) root.style.setProperty("--sw-fg", palette.fg);
+      if (palette.muted) root.style.setProperty("--sw-muted", palette.muted);
+      if (palette.primary) root.style.setProperty("--sw-primary", palette.primary);
+      if (palette.border) root.style.setProperty("--sw-border", palette.border);
+    }
   };
   try {
     const initialTheme = new URLSearchParams(window.location.search).get("theme");
@@ -140,7 +199,7 @@ function buildHtmlBridgeScript(slug: string): string {
   window.addEventListener("message", (event) => {
     if (event.origin !== window.location.origin) return;
     if (event.data && event.data.type === "stillwater:theme") {
-      applyTheme(event.data.theme);
+      applyTheme(event.data.theme, event.data.tokens);
     }
   });
 
@@ -166,6 +225,7 @@ function buildHtmlBridgeScript(slug: string): string {
 
   if (window.parent && window.parent !== window) {
     let lastHeight = 0;
+    let readySent = false;
     const reportHeight = () => {
       const body = document.body;
       const docEl = document.documentElement;
@@ -174,6 +234,10 @@ function buildHtmlBridgeScript(slug: string): string {
         body ? body.offsetHeight : 0,
         docEl ? docEl.scrollHeight : 0
       );
+      if (!readySent) {
+        readySent = true;
+        window.parent.postMessage({ type: "stillwater:ready", slug: SLUG }, window.location.origin);
+      }
       if (height > 0 && Math.abs(height - lastHeight) > 2) {
         lastHeight = height;
         window.parent.postMessage({ type: "stillwater:height", slug: SLUG, height }, window.location.origin);
@@ -716,6 +780,7 @@ async function buildContent() {
         writeFileSync(path.join(publicHtmlDir, `${slug}.html`), processedHtml, "utf8");
         htmlUrl = `/content-html/${slug}.html`;
       }
+      headings = extractHtmlHeadings(entry.body);
       rewrittenMarkdown = extractHtmlPlainText(entry.body);
     } else {
       rewrittenMarkdown = rewriteMarkdownLinksAndImages(entry.body, entry.rel, sourceToUrl);
@@ -792,17 +857,6 @@ async function buildContent() {
     const publishedAt =
       parseDateIso(entry.meta.published_at ?? entry.meta.date) ?? gitDates.createdAt;
 
-    const authorName =
-      typeof entry.meta.author === "string" && entry.meta.author.trim()
-        ? entry.meta.author.trim()
-        : "Tomy";
-    const author: ContentAuthor = {
-      id: authorName,
-      username: authorName,
-      fullName: authorName === "tomyi" ? "Tomy" : authorName,
-      avatar: null,
-    };
-
     const excerpt = extractExcerpt(rewrittenMarkdown, entry.meta.excerpt ?? entry.meta.summary);
 
     posts.push({
@@ -832,13 +886,13 @@ async function buildContent() {
       category,
       coverMedia,
       coverMediaId: coverMedia?.id ?? null,
-      author,
       readingTime: estimateReadingTime(rewrittenMarkdown),
       headings,
       toc: headings,
       rawContent: rewrittenMarkdown,
       contentMdx: rewrittenMarkdown,
       document,
+      aiSummary: aiSummariesMap[slug] ?? null,
       sourcePath: entry.rel,
     });
 

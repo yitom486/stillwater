@@ -14,6 +14,22 @@ export type PostSortOrder =
   | "title_asc"
   | "title_desc";
 
+export type SummaryLocale = "zh" | "en" | "ja" | "ko";
+
+export interface LocalizedAiSummary {
+  tldr: string;
+  keyPoints: string[];
+  readingNote?: string;
+}
+
+export interface PostAiSummary {
+  contentHash: string;
+  provider: string;
+  model: string;
+  generatedAt: string;
+  locales: Record<SummaryLocale, LocalizedAiSummary>;
+}
+
 export interface TocHeading {
   id: string;
   title: string;
@@ -32,13 +48,6 @@ export interface ContentTag {
   name: string;
   slug: string;
   color: string;
-}
-
-export interface ContentAuthor {
-  id: string;
-  username: string;
-  fullName: string;
-  avatar: string | null;
 }
 
 export interface ContentCategory {
@@ -85,13 +94,13 @@ export interface ContentPost {
   category: ContentCategory;
   coverMedia: ContentMedia | null;
   coverMediaId: string | null;
-  author: ContentAuthor;
   readingTime: number;
   headings: TocHeading[];
   toc: TocHeading[];
   rawContent: string;
   contentMdx: string;
   document: MarkdownDocument;
+  aiSummary: PostAiSummary | null;
   sourcePath: string;
 }
 

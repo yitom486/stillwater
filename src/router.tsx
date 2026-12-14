@@ -6,6 +6,20 @@ export function getRouter() {
     routeTree,
     scrollRestoration: true,
     defaultPreload: "intent",
+    defaultViewTransition: {
+      types: ({ pathChanged }) => {
+        if (!pathChanged) return false;
+        if (typeof window !== "undefined") {
+          if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            return false;
+          }
+          if (document.documentElement.dataset.vt === "theme") {
+            return false;
+          }
+        }
+        return ["route-change"];
+      },
+    },
   });
 }
 

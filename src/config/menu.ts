@@ -17,27 +17,27 @@ export const MenuArray: MenuItem[] = [
     description: "返回首页",
   },
   {
-    title: "专栏专题",
+    title: "专栏",
     link: "/posts/articles/categories",
     icon: BookOpen,
     description: "体系化深度思考与工程实践专题",
   },
   {
-    title: "想法流",
+    title: "随笔",
     link: "/posts/ideas",
     icon: Lightbulb,
-    description: "按领域沉淀的灵感随笔与即时思考",
+    description: "独立成篇的阅读札记与思考",
   },
   {
-    title: "精选项目",
+    title: "造物",
     link: "/projects",
     icon: Rocket,
-    description: "独立孵化与开源的高质量工具与解决方案",
+    description: "开源工具与实验作品",
   },
   {
     title: "关于",
     link: "/about",
     icon: Info,
-    description: "关于作者与本站的理念与技术架构",
+    description: "关于本站的理念与技术架构",
   },
 ];

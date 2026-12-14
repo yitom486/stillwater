@@ -4,7 +4,9 @@ on:
   push:
     branches: [main]
   repository_dispatch:
-    types: [content-updated]
+    types: [content-updated, project-docs-updated]
+  schedule:
+    - cron: '23 2,14 * * *'
   workflow_dispatch:
 
 concurrency:
@@ -35,13 +37,51 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Sync public project guides
+        run: bun run guides:sync
+
+      - name: Compare published guide content
+        if: github.event_name == 'schedule'
+        id: guides
+        shell: bash
+        run: |
+          published="$(curl -fsS --retry 2 --max-time 20 "https://ty1547.com/project-guides.sha256?run=${GITHUB_RUN_ID}")"
+          [[ "$published" =~ ^[0-9a-f]{64}$ ]] || { echo "Invalid published guide digest"; exit 1; }
+          if [[ "$published" == "$(cat public/project-guides.sha256)" ]]; then
+            echo "unchanged=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Restore AI summaries cache
+        if: steps.guides.outputs.unchanged != 'true'
+        uses: actions/cache@v4
+        with:
+          path: src/ai-summaries.json
+          key: stillwater-ai-summaries-${{ hashFiles('content/**/*.md', 'content/**/*.mdx', 'content/**/*.html') }}
+          restore-keys: |
+            stillwater-ai-summaries-
+
+      - name: Generate incremental 4-language AI summaries (non-blocking)
+        if: steps.guides.outputs.unchanged != 'true'
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          AI_SUMMARY_API_KEY: ${{ secrets.AI_SUMMARY_API_KEY }}
+          AI_SUMMARY_BASE_URL: ${{ secrets.AI_SUMMARY_BASE_URL }}
+          AI_SUMMARY_MODEL: ${{ secrets.AI_SUMMARY_MODEL }}
+          CLOUDFLARE_AI_API_TOKEN: ${{ secrets.CLOUDFLARE_AI_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bun run ai:summaries
+
       - name: Build content and Worker bundle
+        if: steps.guides.outputs.unchanged != 'true'
         run: bun run build
 
       - name: Typecheck
+        if: steps.guides.outputs.unchanged != 'true'
         run: bun run typecheck
 
       - name: Deploy to Cloudflare Workers
+        if: steps.guides.outputs.unchanged != 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

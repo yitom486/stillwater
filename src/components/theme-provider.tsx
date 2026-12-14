@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -23,6 +24,11 @@ interface ThemeContextValue {
   setTheme: (next: ThemeSetting, origin?: ThemeTransitionOrigin) => void;
 }
 
+interface ViewTransitionHandle {
+  ready: Promise<void>;
+  finished: Promise<void>;
+}
+
 const ThemeContext = createContext<ThemeContextValue>({
   theme: "system",
   resolvedTheme: "light",
@@ -40,7 +46,9 @@ export const THEME_INIT_SCRIPT = `(() => {
 
 function resolveSystemTheme(): ResolvedTheme {
   if (typeof window === "undefined") return "light";
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return window.matchMedia("(prefers-color-scheme: dark)").matches
+    ? "dark"
+    : "light";
 }
 
 function resolveSetting(setting: ThemeSetting): ResolvedTheme {
@@ -50,6 +58,7 @@ function resolveSetting(setting: ThemeSetting): ResolvedTheme {
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemeSetting>("system");
   const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>("light");
+  const transitionSeqRef = useRef(0);
 
   const applyImmediate = useCallback((setting: ThemeSetting) => {
     const resolved = resolveSetting(setting);
@@ -62,7 +71,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const stored = localStorage.getItem("stillwater-theme");
     const initial: ThemeSetting =
-      stored === "light" || stored === "dark" || stored === "system" ? stored : "system";
+      stored === "light" || stored === "dark" || stored === "system"
+        ? stored
+        : "system";
     applyImmediate(initial);
 
     const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -81,15 +92,20 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       const nextResolved = resolveSetting(next);
       localStorage.setItem("stillwater-theme", next);
 
+      const doc =
+        typeof document !== "undefined"
+          ? (document as Document & {
+              startViewTransition?: (cb: () => void) => ViewTransitionHandle;
+            })
+          : undefined;
+
       const supportsTransition =
-        typeof document !== "undefined" &&
-        "startViewTransition" in document &&
-        typeof (document as Document & { startViewTransition?: unknown }).startViewTransition ===
-          "function" &&
+        !!doc &&
+        typeof doc.startViewTransition === "function" &&
         !window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
         nextResolved !== resolvedTheme;
 
-      if (!supportsTransition) {
+      if (!supportsTransition || !doc?.startViewTransition) {
         applyImmediate(next);
         return;
       }
@@ -101,19 +117,28 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         Math.max(y, window.innerHeight - y),
       );
 
-      const transition = (
-        document as Document & {
-          startViewTransition: (cb: () => void) => { ready: Promise<void> };
-        }
-      ).startViewTransition(() => {
-        flushSync(() => {
-          applyImmediate(next);
+      const seq = ++transitionSeqRef.current;
+      const root = doc.documentElement;
+      root.dataset.vt = "theme";
+
+      let transition: ViewTransitionHandle;
+      try {
+        transition = doc.startViewTransition(() => {
+          flushSync(() => {
+            applyImmediate(next);
+          });
         });
-      });
+      } catch {
+        if (transitionSeqRef.current === seq) {
+          delete root.dataset.vt;
+        }
+        applyImmediate(next);
+        return;
+      }
 
       transition.ready
         .then(() => {
-          document.documentElement.animate(
+          root.animate(
             {
               clipPath: [
                 `circle(0px at ${x}px ${y}px)`,
@@ -130,6 +155,16 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         .catch(() => {
           // Ignore interrupted transitions.
         });
+
+      transition.finished
+        .catch(() => {
+          // Ignore aborted transitions.
+        })
+        .finally(() => {
+          if (transitionSeqRef.current === seq) {
+            delete root.dataset.vt;
+          }
+        });
     },
     [applyImmediate, resolvedTheme],
   );
@@ -139,7 +174,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     [theme, resolvedTheme, setTheme],
   );
 
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
+  );
 }
 
 export function useTheme() {

@@ -1,142 +1,145 @@
 import { ArrowUpRight } from "lucide-react";
-import { motion } from "framer-motion";
 import { useMemo, useState } from "react";
-import Image from "@/components/compat/app-image";
 import Link from "@/components/compat/app-link";
+import { Button } from "@/components/ui/button";
 import type { ContentPost } from "@/lib/content-types";
-import { getSafeImageUrl, getThumbnailUrl } from "@/lib/media-utils";
 import { routes } from "@/lib/routes";
-import { cn } from "@/lib/utils";
+import { useSiteLocale } from "@/lib/site-i18n";
 
-type ShelfFilter = "all" | "articles" | "ideas";
+type FilterId = "all" | "articles" | "ideas";
 
-const FILTERS: Array<{ id: ShelfFilter; label: string }> = [
-  { id: "all", label: "全部更新" },
-  { id: "articles", label: "专栏长文" },
-  { id: "ideas", label: "灵感漫笔" },
-];
+function diversifyByCategory(posts: ContentPost[], maxPerCategoryFirstPass: number): ContentPost[] {
+  const counts = new Map<string, number>();
+  const primary: ContentPost[] = [];
+  const overflow: ContentPost[] = [];
 
-interface ReadingShelfProps {
-  posts: ContentPost[];
+  for (const post of posts) {
+    const key = post.categorySlug || post.postType;
+    const seen = counts.get(key) ?? 0;
+    if (seen < maxPerCategoryFirstPass) {
+      counts.set(key, seen + 1);
+      primary.push(post);
+    } else {
+      overflow.push(post);
+    }
+  }
+
+  return [...primary, ...overflow];
 }
 
-export function ReadingShelf({ posts }: ReadingShelfProps) {
-  const [filter, setFilter] = useState<ShelfFilter>("all");
+function interleaveByCategory(posts: ContentPost[]): ContentPost[] {
+  const buckets = new Map<string, ContentPost[]>();
+  for (const post of posts) {
+    const key = post.categorySlug || post.postType;
+    const list = buckets.get(key);
+    if (list) list.push(post);
+    else buckets.set(key, [post]);
+  }
 
-  const visiblePosts = useMemo(() => {
-    const list =
-      filter === "all"
-        ? posts
-        : posts.filter((item) => item.postType === filter);
-    return list.slice(0, 8);
+  const queues = Array.from(buckets.values());
+  const result: ContentPost[] = [];
+  let index = 0;
+  let added = true;
+  while (added) {
+    added = false;
+    for (const queue of queues) {
+      if (index < queue.length) {
+        result.push(queue[index]!);
+        added = true;
+      }
+    }
+    index += 1;
+  }
+  return result;
+}
+
+export function ReadingShelf({ posts }: { posts: ContentPost[] }) {
+  const { t } = useSiteLocale();
+  const [filter, setFilter] = useState<FilterId>("all");
+  const [limit, setLimit] = useState(6);
+
+  const filterItems: ReadonlyArray<{ id: FilterId; label: string }> = [
+    { id: "all", label: t.home.filterAll },
+    { id: "articles", label: t.home.filterColumns },
+    { id: "ideas", label: t.home.filterEssays },
+  ];
+
+  const filtered = useMemo(() => {
+    if (filter === "all") {
+      return diversifyByCategory(posts, 2);
+    }
+    if (filter === "articles") {
+      return interleaveByCategory(
+        posts.filter((post) => post.postType === "articles"),
+      );
+    }
+    return posts.filter((post) => post.postType === "ideas");
   }, [posts, filter]);
 
   return (
-    <section className="space-y-8">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div className="space-y-1">
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
-            Reading Stream
-          </p>
-          <h2 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-            最新落笔
-          </h2>
-        </div>
-
-        <div className="inline-flex w-fit items-center gap-1 rounded-full border border-border/70 bg-muted/45 p-1">
-          {FILTERS.map((item) => {
-            const active = filter === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setFilter(item.id)}
-                className={cn(
-                  "relative rounded-full px-4 py-1.5 text-xs transition-colors cursor-pointer",
-                  active
-                    ? "font-medium text-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="shelf-filter-pill"
-                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                    className="absolute inset-0 -z-10 rounded-full bg-background shadow-xs ring-1 ring-border/60"
-                  />
-                )}
-                {item.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-        {visiblePosts.map((post) => {
-          const coverUrl =
-            getSafeImageUrl(post.coverMedia, "medium") ||
-            getThumbnailUrl(post.coverMediaId, "medium");
-
-          return (
-            <Link
-              key={post.id}
-              href={routes.postDetailSlug(post.postType, post.slug)}
-              className="group flex flex-col justify-between gap-4 rounded-2xl border border-border/65 bg-card/75 p-5 transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/45 hover:bg-card hover:shadow-md"
+    <section aria-labelledby="recent">
+      <div className="mb-5 flex items-center justify-between gap-3">
+        <h2
+          id="recent"
+          className="font-serif text-2xl font-semibold tracking-widest"
+        >
+          {t.home.recent}
+        </h2>
+        <div role="group" aria-label={t.home.recent} className="flex gap-1 sm:gap-4">
+          {filterItems.map(({ id, label }) => (
+            <Button
+              key={id}
+              variant="ghost"
+              aria-pressed={id === filter}
+              onClick={() => {
+                setFilter(id);
+                setLimit(6);
+              }}
+              className="h-10 rounded-none border-b px-2 text-muted-foreground aria-pressed:border-primary aria-pressed:text-primary"
             >
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0 space-y-2.5">
-                  <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground">
-                    <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-primary">
-                      {post.categoryName}
-                    </span>
-                    <span className="tabular-nums">
-                      {post.publishedAt?.slice(0, 10) ?? ""}
-                    </span>
-                    <span>· {post.readingTime} min</span>
-                  </div>
-
-                  <h3 className="font-serif text-lg font-semibold leading-snug text-foreground transition-colors group-hover:text-primary">
-                    {post.title}
-                  </h3>
-
-                  {post.excerpt && (
-                    <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
-                      {post.excerpt}
-                    </p>
-                  )}
-                </div>
-
-                {coverUrl && (
-                  <div className="relative hidden h-20 w-24 shrink-0 overflow-hidden rounded-xl border border-border/60 bg-muted/40 sm:block">
-                    <Image
-                      src={coverUrl}
-                      alt={post.title}
-                      fill
-                      sizes="96px"
-                      className="object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                  </div>
-                )}
-              </div>
-
-              <div className="flex items-center justify-between border-t border-border/45 pt-3">
-                <div className="flex flex-wrap gap-1.5">
-                  {post.tags.slice(0, 3).map((tag) => (
-                    <span
-                      key={tag.id}
-                      className="font-mono text-[11px] text-muted-foreground/80"
-                    >
-                      #{tag.name}
-                    </span>
-                  ))}
-                </div>
-                <ArrowUpRight className="h-4 w-4 text-muted-foreground/45 transition-all group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary" />
-              </div>
-            </Link>
-          );
-        })}
+              {label}
+            </Button>
+          ))}
+        </div>
       </div>
+      <ul className="divide-y divide-border/70 border-y border-border/70">
+        {filtered.slice(0, limit).map((post) => (
+          <li key={post.id}>
+            <Link
+              href={routes.postDetailSlug(post.postType, post.slug)}
+              className="group grid items-center gap-x-6 gap-y-2 py-5 sm:grid-cols-[7rem_minmax(0,1fr)_auto]"
+            >
+              <time
+                dateTime={post.publishedAt ?? undefined}
+                className="font-mono text-xs text-muted-foreground"
+              >
+                {(post.publishedAt ?? post.createdAt).slice(0, 10)}
+              </time>
+              <div>
+                <h3 className="font-serif text-lg font-semibold leading-relaxed transition-colors group-hover:text-primary sm:text-xl">
+                  {post.title}
+                </h3>
+                <p className="mt-1 text-xs leading-6 text-muted-foreground">
+                  {post.categoryName} · {t.home.readingMinutes(post.readingTime)}
+                </p>
+              </div>
+              <ArrowUpRight className="hidden size-4 text-muted-foreground group-hover:text-primary sm:block" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {filtered.length === 0 && (
+        <p className="py-6 text-sm text-muted-foreground">{t.home.noRecent}</p>
+      )}
+      {filtered.length > limit && (
+        <Button
+          variant="link"
+          className="mx-auto mt-4 flex h-10"
+          onClick={() => setLimit(limit + 6)}
+        >
+          {t.home.loadMore}
+        </Button>
+      )}
     </section>
   );
 }
