@@ -23,7 +23,7 @@ const IGNORED_DOCS = new Set([
 ]);
 const SUMMARY_LOCALES: SummaryLocale[] = ["zh", "en", "ja", "ko"];
 const SUMMARY_CACHE_PATH = path.resolve("src/ai-summaries.json");
-const PROMPT_VERSION = "v3-objective-brief";
+const PROMPT_VERSION = "v4-objective-brief";
 
 interface ProviderConfig {
   provider: string;

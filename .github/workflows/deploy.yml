@@ -68,10 +68,10 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: src/ai-summaries.json
-          key: stillwater-ai-brief-v3-${{ hashFiles('content/**/*.md', 'content/**/*.mdx', 'content/**/*.html') }}-${{ github.run_id }}
+          key: stillwater-ai-brief-v4-${{ hashFiles('content/**/*.md', 'content/**/*.mdx', 'content/**/*.html') }}-${{ github.run_id }}
           restore-keys: |
-            stillwater-ai-brief-v3-${{ hashFiles('content/**/*.md', 'content/**/*.mdx', 'content/**/*.html') }}-
-            stillwater-ai-brief-v3-
+            stillwater-ai-brief-v4-${{ hashFiles('content/**/*.md', 'content/**/*.mdx', 'content/**/*.html') }}-
+            stillwater-ai-brief-v4-
 
       - name: Generate incremental 4-language AI summaries (non-blocking)
         id: ai_summaries
@@ -108,7 +108,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: src/ai-summaries.json
-          key: stillwater-ai-brief-v3-${{ hashFiles('content/**/*.md', 'content/**/*.mdx', 'content/**/*.html') }}-${{ github.run_id }}
+          key: stillwater-ai-brief-v4-${{ hashFiles('content/**/*.md', 'content/**/*.mdx', 'content/**/*.html') }}-${{ github.run_id }}
 
       - name: Build content and Worker bundle
         if: steps.guides.outputs.unchanged != 'true'
