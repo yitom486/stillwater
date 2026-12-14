@@ -6,6 +6,7 @@ export default defineConfig({
     compatibilityDate: "2026-12-01",
     compatibilityFlags: ["nodejs_compat"],
     entrypoint: "./src/server.ts",
+    domains: ["ty1547.com", "www.ty1547.com"],
     assets: {
       htmlHandling: "none",
     },
