@@ -11,10 +11,26 @@ export default defineConfig({
     },
     observability: {
       enabled: true,
+      headSamplingRate: 1,
+      issues: {
+        enabled: true,
+      },
+      logs: {
+        enabled: true,
+        headSamplingRate: 1,
+        invocationLogs: true,
+        persist: true,
+      },
+      traces: {
+        enabled: true,
+        headSamplingRate: 1,
+        persist: true,
+      },
     },
     env: {
       SITE_URL: bindings.text("https://ty1547.com"),
       DB: bindings.d1({
+        id: "dfe39a1f-0013-4ab8-92c4-61a997e2e61d",
         name: "stillwater-db",
       }),
     },
