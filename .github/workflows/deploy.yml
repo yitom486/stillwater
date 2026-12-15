@@ -7,7 +7,6 @@ on:
     types: [content-updated, project-docs-updated]
   schedule:
     - cron: '23 2,14 * * *'
-    - cron: '23 0-1,3-13,15-23 * * *'
   workflow_dispatch:
     inputs:
       ai_summary_slug:
@@ -26,26 +25,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publication:
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    outputs:
-      due: ${{ steps.check.outputs.due }}
-    steps:
-      - id: check
-        shell: bash
-        run: |
-          next="$(curl -fsS --retry 2 --max-time 20 "https://ty1547.com/next-publication.txt?run=${GITHUB_RUN_ID}")"
-          [[ "$next" =~ ^[0-9]+$ ]] || exit 1
-          if (( next > 0 && next <= $(date +%s) )); then
-            echo "due=true" >> "$GITHUB_OUTPUT"
-          fi
-
   deploy:
-    needs: publication
-    if: >-
-      !cancelled() && (github.event_name != 'schedule' ||
-      needs.publication.outputs.due == 'true' || github.event.schedule == '23 2,14 * * *')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout stillwater
@@ -80,8 +60,19 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bun run guides:sync
 
+      - name: Check scheduled publication
+        if: github.event_name == 'schedule'
+        id: publication
+        shell: bash
+        run: |
+          next="$(curl -fsS --retry 2 --max-time 20 "https://ty1547.com/next-publication.txt?run=${GITHUB_RUN_ID}")"
+          [[ "$next" =~ ^[0-9]+$ ]] || exit 1
+          if (( next > 0 && next <= $(date +%s) )); then
+            echo "due=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Compare published guide content
-        if: github.event_name == 'schedule' && needs.publication.outputs.due != 'true'
+        if: github.event_name == 'schedule' && steps.publication.outputs.due != 'true'
         id: guides
         shell: bash
         run: |

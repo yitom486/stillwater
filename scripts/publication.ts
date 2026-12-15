@@ -59,8 +59,8 @@ function parsePublicationDate(input: unknown, file: string): string | null {
 
 export function publication(meta: Metadata, file: string, now: number) {
   const status = meta.status === undefined ? "draft" : meta.status;
-  if (status !== "draft" && status !== "published") {
-    throw new Error(`${file}: invalid status, expected draft or published`);
+  if (status !== "draft" && status !== "published" && status !== "archived") {
+    throw new Error(`${file}: invalid status, expected draft, published, or archived`);
   }
   const date = parsePublicationDate(meta.published_at !== undefined ? meta.published_at : meta.date, file);
   const scheduled = status === "published" && date !== null && Date.parse(date) > now;

@@ -10,11 +10,11 @@ import { parseSourceFile, publication } from "./publication";
 const now = Date.parse("2026-12-01T01:00:00Z");
 
 test("only an explicit published status can release a post", () => {
-  for (const status of [undefined, "draft"]) {
+  for (const status of [undefined, "draft", "archived"]) {
     assert.equal(publication({ status }, "sample", now).visible, false);
   }
   assert.equal(publication({ status: "published" }, "sample", now).visible, true);
-  for (const status of ["archived", "publised", "", false, null]) {
+  for (const status of ["publised", "", false, null]) {
     assert.throws(() => publication({ status }, "sample", now), /sample: invalid status/);
   }
 });
