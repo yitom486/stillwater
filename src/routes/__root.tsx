@@ -16,6 +16,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { siteConfig } from "@/config/site";
 import { SiteLocaleProvider, useSiteLocale } from "@/lib/site-i18n";
 import appCss from "@/styles/globals.css?url";
+import fontsCss from "@/styles/fonts.css?url";
 
 const LazyLostCoordinate3D = lazy(
   () => import("@/components/public/not-found/lost-coordinate-3d"),
@@ -36,13 +37,8 @@ export const Route = createRootRoute({
     ],
     links: [
       { rel: "icon", type: "image/svg+xml", href: "/icon.svg?v=2" },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400&family=Noto+Serif+SC:wght@400;500;600;700&display=swap",
-      },
       { rel: "stylesheet", href: appCss },
+      { rel: "stylesheet", href: fontsCss },
       {
         rel: "alternate",
         type: "application/rss+xml",
