@@ -1,38 +1,13 @@
 import * as React from "react";
-import { useNavigate } from "@tanstack/react-router";
-import {
-  FileText,
-  FolderKanban,
-  Info,
-  Laptop,
-  Layers,
-  Lightbulb,
-  Moon,
-  Search,
-  Sun,
-} from "lucide-react";
-import { useTheme } from "@/components/theme-provider";
+import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Command,
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator,
-} from "@/components/ui/command";
-import { getSearchIndex } from "@/lib/content";
 import { useSiteLocale } from "@/lib/site-i18n";
+
+const SearchDialog = React.lazy(() => import("./search-dialog"));
 
 export function CommandMenu() {
   const { t } = useSiteLocale();
   const [open, setOpen] = React.useState(false);
-  const navigate = useNavigate();
-  const { setTheme } = useTheme();
-  const posts = React.useMemo(() => getSearchIndex(), []);
-
   React.useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if ((e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey)) {
@@ -44,15 +19,6 @@ export function CommandMenu() {
     document.addEventListener("keydown", down);
     return () => document.removeEventListener("keydown", down);
   }, []);
-
-  const runCommand = React.useCallback((command: () => void) => {
-    setOpen(false);
-    command();
-  }, []);
-
-  const go = (to: string) => {
-    void navigate({ to });
-  };
 
   return (
     <>
@@ -72,95 +38,11 @@ export function CommandMenu() {
         </kbd>
       </Button>
 
-      <CommandDialog
-        open={open}
-        onOpenChange={setOpen}
-        title={t.command.title}
-        description={t.command.description}
-        className="top-[15vh] sm:max-w-xl"
-      >
-        <Command label={t.command.title}>
-          <CommandInput placeholder={t.command.inputPlaceholder} />
-          <CommandList>
-            <CommandEmpty>{t.command.empty}</CommandEmpty>
-
-            <CommandGroup heading={t.command.coreNav}>
-              <CommandItem onSelect={() => runCommand(() => go("/"))}>
-                <FileText className="mr-2 h-4 w-4" />
-                <span>{t.nav.home}</span>
-              </CommandItem>
-              <CommandItem
-                onSelect={() =>
-                  runCommand(() => go("/posts/articles/categories"))
-                }
-              >
-                <Layers className="mr-2 h-4 w-4" />
-                <span>{t.nav.articles}</span>
-              </CommandItem>
-              <CommandItem
-                onSelect={() => runCommand(() => go("/posts/ideas"))}
-              >
-                <Lightbulb className="mr-2 h-4 w-4" />
-                <span>{t.nav.ideas}</span>
-              </CommandItem>
-              <CommandItem onSelect={() => runCommand(() => go("/projects"))}>
-                <FolderKanban className="mr-2 h-4 w-4" />
-                <span>{t.nav.projects}</span>
-              </CommandItem>
-              <CommandItem onSelect={() => runCommand(() => go("/search"))}>
-                <Search className="mr-2 h-4 w-4" />
-                <span>{t.command.allSearch}</span>
-              </CommandItem>
-              <CommandItem onSelect={() => runCommand(() => go("/about"))}>
-                <Info className="mr-2 h-4 w-4" />
-                <span>{t.nav.about}</span>
-              </CommandItem>
-            </CommandGroup>
-
-            <CommandSeparator />
-
-            <CommandGroup heading={t.command.quickPosts}>
-              {posts.map((item) => (
-                <CommandItem
-                  key={`${item.postType}-${item.slug}`}
-                  value={`${item.postType}/${item.slug}`}
-                  keywords={[
-                    item.title,
-                    item.categoryName,
-                    item.excerpt,
-                    ...item.tags,
-                  ]}
-                  onSelect={() =>
-                    runCommand(() => go(`/posts/${item.postType}/${item.slug}`))
-                  }
-                >
-                  <FileText className="mr-2 h-4 w-4 opacity-60" />
-                  <span className="truncate">{item.title}</span>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-
-            <CommandSeparator />
-
-            <CommandGroup heading={t.command.appearance}>
-              <CommandItem onSelect={() => runCommand(() => setTheme("light"))}>
-                <Sun className="mr-2 h-4 w-4" />
-                <span>{t.command.lightMode}</span>
-              </CommandItem>
-              <CommandItem onSelect={() => runCommand(() => setTheme("dark"))}>
-                <Moon className="mr-2 h-4 w-4" />
-                <span>{t.command.darkMode}</span>
-              </CommandItem>
-              <CommandItem
-                onSelect={() => runCommand(() => setTheme("system"))}
-              >
-                <Laptop className="mr-2 h-4 w-4" />
-                <span>{t.command.systemMode}</span>
-              </CommandItem>
-            </CommandGroup>
-          </CommandList>
-        </Command>
-      </CommandDialog>
+      {open && (
+        <React.Suspense fallback={null}>
+          <SearchDialog onOpenChange={setOpen} />
+        </React.Suspense>
+      )}
     </>
   );
 }

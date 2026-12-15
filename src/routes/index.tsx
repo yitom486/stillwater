@@ -30,6 +30,56 @@ function HomePage() {
         <HeroSection />
         {lead && <FeaturedPost post={lead} />}
       </div>
+      <section aria-labelledby="craft" className="space-y-5">
+        <div className="flex items-baseline justify-between">
+          <h2
+            id="craft"
+            className="font-serif text-2xl font-semibold tracking-widest"
+          >
+            {t.home.craftTitle}
+          </h2>
+          <Link
+            href={routes.projects}
+            className="inline-flex items-center gap-2 py-2 text-sm text-primary hover:underline"
+          >
+            {t.projects.all} <ArrowRight className="size-4" />
+          </Link>
+        </div>
+        <div className="grid gap-x-10 border-b md:grid-cols-2">
+          {PRODUCTS.map((product) => (
+            <Link
+              key={product.slug}
+              href={`/projects/${product.slug}`}
+              className="group flex min-w-0 items-start gap-4 border-t py-5 focus-visible:outline-primary sm:py-6"
+            >
+              <img
+                src={`/images/projects/${product.slug}.png`}
+                width="44"
+                height="44"
+                alt=""
+                className="size-11 shrink-0"
+              />
+              <div className="min-w-0 flex-1">
+                <h3 className="font-serif text-xl font-semibold group-hover:text-primary">
+                  {product.name}
+                  {product.platform === "development" && (
+                    <span className="ml-3 inline-block font-sans text-xs font-normal text-muted-foreground">
+                      {t.projects.inProgress}
+                    </span>
+                  )}
+                </h3>
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                  {t.projects.descriptions[product.slug] ?? product.tagline}
+                </p>
+              </div>
+              <ArrowUpRight
+                aria-hidden
+                className="mt-1 size-4 shrink-0 text-muted-foreground group-hover:text-primary"
+              />
+            </Link>
+          ))}
+        </div>
+      </section>
       {recent.length > 0 && <ReadingShelf posts={recent} />}
       {collections.length > 0 && (
         <section aria-labelledby="collections" className="space-y-6">
@@ -86,48 +136,6 @@ function HomePage() {
               </li>
             ))}
           </ul>
-        </section>
-      )}
-      {PRODUCTS.length > 0 && (
-        <section
-          aria-labelledby="craft"
-          className="border-t pt-8 md:grid md:grid-cols-4"
-        >
-          <h2
-            id="craft"
-            className="mb-5 font-serif text-2xl font-semibold tracking-widest"
-          >
-            <Link
-              href={routes.projects}
-              className="inline-flex items-center gap-2 hover:text-primary"
-            >
-              {t.home.craftTitle} <ArrowRight className="size-4" />
-            </Link>
-          </h2>
-          <div className="divide-y md:col-span-3">
-            {PRODUCTS.map((product) => (
-              <Link
-                key={product.slug}
-                href={`/projects/${product.slug}`}
-                className="group flex items-center justify-between gap-4 py-5 first:pt-0"
-              >
-                <div>
-                  <h3 className="font-serif text-2xl font-semibold group-hover:text-primary">
-                    {product.name}
-                    {product.slug === "lexdistill" && (
-                      <span className="ml-3 inline-block font-sans text-xs font-normal text-muted-foreground">
-                        {product.statusText}
-                      </span>
-                    )}
-                  </h3>
-                  <p className="mt-2 text-sm leading-7 text-muted-foreground">
-                    {product.tagline}
-                  </p>
-                </div>
-                <ArrowUpRight className="size-5 shrink-0 text-primary" />
-              </Link>
-            ))}
-          </div>
         </section>
       )}
     </div>

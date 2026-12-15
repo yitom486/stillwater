@@ -1,3 +1,4 @@
+import { RelatedProjects } from "@/components/public/projects/related-content";
 import { useMemo } from "react";
 import { docsMarkdownExtensions } from "@tanstack/markdown/extensions/docs";
 import { parseMarkdown } from "@tanstack/markdown/parser";
@@ -229,6 +230,8 @@ export function PostDetailView({ post }: PostDetailViewProps) {
                 usesMdxModule={post.usesMdxModule}
                 tanstackDocument={document}
               />
+
+              <RelatedProjects post={post} />
 
               {(previous || next) && (
                 <nav className="mt-14 grid gap-4 border-t border-border/60 pt-8 sm:grid-cols-2">

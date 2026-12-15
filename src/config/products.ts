@@ -3,7 +3,7 @@ export interface Product {
   name: string;
   tagline: string;
   summary: string;
-  statusText: string;
+  platform: "desktop" | "cross" | "development";
   githubUrl: string;
   releasesUrl: string;
   docsUrl: string;
@@ -33,7 +33,7 @@ export const PRODUCTS: Product[] = [
       tagline: "在线文档精读与内置轻量浏览器",
       summary:
         "粘贴网址，先读正文和目录。遇到交互示例，切到「原网页」直接操作，再点「提取到阅读器」继续批注。两种模式都能用 AI 伴读。",
-      statusText: "桌面应用",
+      platform: "desktop",
       features: [
         {
           title: "从网址开始精读",
@@ -99,7 +99,7 @@ export const PRODUCTS: Product[] = [
     tagline: "AI 视频阅读器，按字幕查找片段，按时间点做笔记",
     summary:
       "把一段视频当作可检索的文稿来读。点击台词就能回到对应画面，记下的引文、截图和笔记也能带回原片核对。",
-    statusText: "桌面应用",
+    platform: "desktop",
     features: [
       {
         title: "从台词定位画面",
@@ -144,7 +144,7 @@ export const PRODUCTS: Product[] = [
     tagline: "连接多种编码智能体的桌面与 Web 工作台",
     summary:
       "通过 ACP 协议接入 Codex、Claude Code 等编码智能体，在同一工作区里交代任务、确认操作并查看文件改动。",
-    statusText: "桌面与 Web",
+    platform: "cross",
     features: [
       {
         title: "选择编码智能体",
@@ -189,7 +189,7 @@ export const PRODUCTS: Product[] = [
     tagline: "面向日语、英语和韩语的 AI 自适应学习工作室",
     summary:
       "根据近期错题与知识点掌握情况安排练习。AI 给出批改和讲解，间隔复习帮助你在之后的学习中反复巩固薄弱项。",
-    statusText: "开发中 · 已有桌面版",
+    platform: "development",
     features: [
       {
         title: "安排复习",

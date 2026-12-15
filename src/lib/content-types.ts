@@ -99,17 +99,6 @@ export interface PostBody {
 
 export type PostDetail = ContentPost & PostBody;
 
-export interface SearchDocument {
-  postType: PostType;
-  slug: string;
-  title: string;
-  excerpt: string;
-  categoryName: string;
-  categorySlug: string;
-  tags: string[];
-  publishedAt: string | null;
-}
-
 export interface TagSummary {
   name: string;
   slug: string;

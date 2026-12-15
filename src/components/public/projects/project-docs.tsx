@@ -9,6 +9,7 @@ import { Link } from "@tanstack/react-router";
 import { docsMarkdownExtensions } from "@tanstack/markdown/extensions/docs";
 import { parseMarkdown } from "@tanstack/markdown/parser";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
+import { useSiteLocale } from "@/lib/site-i18n";
 import { useMemo } from "react";
 import type { Product } from "@/config/products";
 import { TanStackMarkdownRenderer } from "@/components/public/post/content/renderers/tanstack-markdown-renderer";
@@ -30,12 +31,15 @@ export function ProjectDocs({
   chapter,
   markdown,
   source,
+  expanded = false,
 }: {
   product: Product;
   chapter: Guide;
   markdown: string;
   source?: RepositoryGuide;
+  expanded?: boolean;
 }) {
+  const { t, locale } = useSiteLocale();
   const document = useMemo(
     () =>
       source?.tutorial
@@ -62,7 +66,9 @@ export function ProjectDocs({
     >
       <div className="mb-6 flex flex-wrap items-baseline justify-between gap-3">
         <h2 id="docs-title" className="font-serif text-2xl font-semibold">
-          {product.slug === "montree" ? "山木用户指南" : "项目文档"}
+          {locale === "zh" && product.slug === "montree"
+            ? "山木用户指南"
+            : t.projects.guide}
         </h2>
         <a
           href={
@@ -72,12 +78,15 @@ export function ProjectDocs({
           }
           className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
         >
-          GitHub 文档首页 <ArrowUpRight className="size-4" />
+          {t.projects.docsHome} <ArrowUpRight className="size-4" />
         </a>
       </div>
       <div className="grid min-w-0 gap-7 md:grid-cols-[minmax(12rem,15rem)_minmax(0,1fr)] md:gap-10">
-        <nav aria-label="文档章节" className="self-start md:sticky md:top-24">
-          <ol className="border-l">
+        <nav
+          aria-label={t.projects.chapters}
+          className="self-start md:sticky md:top-24"
+        >
+          <ol lang="zh-CN" className="border-l">
             {product.documents.map((item, position) => (
               <li key={item.id}>
                 <Link
@@ -103,11 +112,11 @@ export function ProjectDocs({
         <div id="guide" className="min-w-0 scroll-mt-24">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>
-              {source?.tutorial ? "上手指南" : "站内导读"}　{index + 1} /{" "}
-              {product.documents.length}
+              {source?.tutorial ? t.projects.tutorial : t.projects.intro}　
+              {index + 1} / {product.documents.length}
             </span>
             {source && !source.url ? (
-              <span>本地预览</span>
+              <span>{t.projects.local}</span>
             ) : (
               <a
                 href={
@@ -118,30 +127,37 @@ export function ProjectDocs({
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 py-2 text-primary hover:underline"
               >
-                在 GitHub 查看 <ArrowUpRight className="size-3.5" />
+                {t.projects.onGitHub} <ArrowUpRight className="size-3.5" />
               </a>
             )}
           </div>
-          <h3 className="mb-5 font-serif text-2xl font-semibold leading-snug">
+          <h3
+            lang="zh-CN"
+            className="mb-5 font-serif text-2xl font-semibold leading-snug"
+          >
             {chapter.title}
           </h3>
-          <TanStackMarkdownRenderer
-            document={document}
-            allowHtml={false}
-            articleClassName={getArticleClassName(
-              "sm:prose-base prose-h2:mt-8 prose-h2:text-xl prose-h4:mt-8 prose-h4:text-lg prose-h4:mb-2",
-            )}
-          />
+          <div lang="zh-CN">
+            <TanStackMarkdownRenderer
+              document={document}
+              allowHtml={false}
+              articleClassName={getArticleClassName(
+                "sm:prose-base prose-h2:mt-8 prose-h2:text-xl prose-h4:mt-8 prose-h4:text-lg prose-h4:mb-2",
+              )}
+            />
+          </div>
           {source && !source.tutorial && (
             <Accordion
-              key={product.slug + chapter.id}
-              className="mt-7 border-y"
+              key={product.slug + chapter.id + expanded}
+              id="reference"
+              defaultValue={expanded ? ["source"] : []}
+              className="mt-7 scroll-mt-24 border-y"
             >
               <AccordionItem value="source">
                 <AccordionTrigger className="py-4 text-primary">
-                  {source.excerpt ? "阅读仓库文档节选" : "阅读本章完整文档"}
+                  {source.excerpt ? t.projects.excerpt : t.projects.chapter}
                 </AccordionTrigger>
-                <AccordionContent keepMounted className="pb-5">
+                <AccordionContent lang="zh-CN" keepMounted className="pb-5">
                   <TanStackMarkdownRenderer
                     document={source.document}
                     allowHtml={false}
@@ -154,7 +170,7 @@ export function ProjectDocs({
             </Accordion>
           )}
           <nav
-            aria-label="切换章节"
+            aria-label={t.projects.chapters}
             className={cn(
               "flex justify-between gap-6 pt-5 text-sm text-primary",
               (!source || source.tutorial) && "mt-9 border-t",
@@ -165,7 +181,7 @@ export function ProjectDocs({
                 {...destination(previous)}
                 className="flex items-center gap-2 hover:underline"
               >
-                <ArrowLeft className="size-4 shrink-0" /> 上一节
+                <ArrowLeft className="size-4 shrink-0" /> {t.projects.prev}
               </Link>
             )}
             {next && (
@@ -174,7 +190,7 @@ export function ProjectDocs({
                 className="ml-auto flex items-center gap-2 text-right hover:underline"
               >
                 <span>
-                  下一节
+                  {t.projects.next}
                   <span className="hidden sm:inline"> · {next.title}</span>
                 </span>
                 <ArrowRight className="size-4 shrink-0" />

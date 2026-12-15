@@ -34,7 +34,7 @@ function ProjectsPage() {
             <div className="space-y-3">
               <p className="flex items-center gap-2 text-xs tracking-wider text-muted-foreground">
                 <span aria-hidden className="size-1.5 rounded-full bg-seal" />
-                {product.statusText}
+                {t.projects[product.platform]}
               </p>
               <h2 className="font-serif text-3xl font-semibold sm:text-4xl">
                 <Link
@@ -47,9 +47,12 @@ function ProjectsPage() {
             </div>
             <div className="space-y-3">
               <p className="font-serif text-base leading-relaxed sm:text-lg">
-                {product.tagline}
+                {t.projects.descriptions[product.slug] ?? product.tagline}
               </p>
-              <p className="hidden text-sm leading-7 text-muted-foreground sm:block">
+              <p
+                lang="zh-CN"
+                className="hidden text-sm leading-7 text-muted-foreground sm:block"
+              >
                 {product.summary}
               </p>
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-primary">

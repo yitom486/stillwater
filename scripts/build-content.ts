@@ -1,3 +1,5 @@
+import { guideIndex } from "./guide-index";
+import { CLOUD_NOTES, LOCAL_NOTES, loadNotes, selectSummary, summaryInput } from "./generate-ai-summaries";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -26,7 +28,6 @@ import type {
   ContentPost,
   ContentTag,
   HtmlRenderMode,
-  PostAiSummary,
   PostFormat,
   PostSortOrder,
   PostBody,
@@ -57,21 +58,8 @@ const generatedBodyDir = path.join(generatedDir, "bodies");
 const generatedMdxDir = path.join(generatedDir, "mdx");
 const publicMediaDir = path.resolve("public/content-media");
 const publicHtmlDir = path.resolve("public/content-html");
-const aiSummariesPath = path.resolve("src/ai-summaries.json");
-
-function loadAiSummaries(): Record<string, PostAiSummary> {
-  if (!existsSync(aiSummariesPath)) return {};
-  try {
-    return JSON.parse(readFileSync(aiSummariesPath, "utf8")) as Record<
-      string,
-      PostAiSummary
-    >;
-  } catch {
-    return {};
-  }
-}
-
-const aiSummariesMap = loadAiSummaries();
+const localNotes = loadNotes(LOCAL_NOTES);
+const cloudNotes = loadNotes(CLOUD_NOTES);
 
 const articleExtensions = docsMarkdownExtensions();
 
@@ -836,8 +824,11 @@ async function buildContent() {
     const body: PostBody = {
       rawContent: rewrittenMarkdown,
       headings,
-      aiSummary: entry.meta.ai_summary === false || entry.meta.aiSummary === false
-        ? null : aiSummariesMap[slug] ?? null,
+      aiSummary: entry.meta.ai_summary === false || entry.meta.aiSummary === false ||
+        (!localNotes[slug] && !cloudNotes[slug]) ? null : selectSummary(
+          summaryInput(entry.postType, entry.fileName, entry.meta, entry.body),
+          localNotes[slug], cloudNotes[slug],
+        ),
     };
     writeFileSync(path.join(generatedBodyDir, `${slug}.json`), JSON.stringify(body), "utf8");
 
@@ -897,6 +888,7 @@ export const CONTENT_POSTS: ContentPost[] = summaries.map(post => ({
 `;
 
   writeFileSync(path.join(generatedDir, "data.ts"), dataModule, "utf8");
+  writeFileSync(path.join(generatedDir, "guide-search.json"), JSON.stringify(guideIndex(generatedDir)));
 
   mkdirSync("public", { recursive: true });
   writeFileSync("public/next-publication.txt", Number.isFinite(nextPublication)

@@ -404,11 +404,14 @@ export function FourierOrbit() {
       if (!motion.matches)
         drawEpicycles(model, harmonicsRef.current, phase, scale);
       context.restore();
-      if (visible && !still) animationFrame = requestAnimationFrame(render);
+      if (visible && !document.hidden && !still) {
+        animationFrame = requestAnimationFrame(render);
+      }
     };
 
     const redraw = () => {
       cancelAnimationFrame(animationFrame);
+      if (document.hidden || !visible) return;
       lastTime = performance.now();
       render(lastTime);
     };
@@ -423,11 +426,13 @@ export function FourierOrbit() {
     });
     resizeObserver.observe(container);
     visibilityObserver.observe(container);
+    document.addEventListener("visibilitychange", redraw);
     motion.addEventListener("change", redraw);
     redrawRef.current = redraw;
 
     return () => {
       redrawRef.current = null;
+      document.removeEventListener("visibilitychange", redraw);
       motion.removeEventListener("change", redraw);
       cancelAnimationFrame(animationFrame);
       resizeObserver.disconnect();

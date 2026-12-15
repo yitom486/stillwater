@@ -9,6 +9,10 @@ on:
     - cron: '23 2,14 * * *'
   workflow_dispatch:
     inputs:
+      ai_summary_cloud:
+        description: "Use the cloud model for missing or outdated summaries (local notes take priority)"
+        type: boolean
+        default: false
       ai_summary_slug:
         description: "Optional single post slug to regenerate AI summary"
         required: false
@@ -91,9 +95,9 @@ jobs:
             stillwater-ai-brief-v4-${{ hashFiles('content/**/*.md', 'content/**/*.mdx', 'content/**/*.html') }}-
             stillwater-ai-brief-v4-
 
-      - name: Generate incremental 4-language AI summaries (non-blocking)
+      - name: Generate backup summaries on manual request
         id: ai_summaries
-        if: steps.guides.outputs.unchanged != 'true'
+        if: github.event_name == 'workflow_dispatch' && inputs.ai_summary_cloud
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           AI_SUMMARY_API_KEY: ${{ secrets.AI_SUMMARY_API_KEY }}
@@ -107,7 +111,7 @@ jobs:
         shell: bash
         run: |
           before_sha="$(sha256sum src/ai-summaries.json | awk '{print $1}')"
-          ai_args=()
+          ai_args=(--cloud)
           if [[ -n "$INPUT_AI_SLUG" ]]; then
             ai_args+=("--slug=${INPUT_AI_SLUG}")
           fi

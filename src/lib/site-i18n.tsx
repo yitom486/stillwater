@@ -136,6 +136,28 @@ export interface SiteDictionary {
     backToTop: string;
   };
   projects: {
+    all: string;
+    inProgress: string;
+    guide: string;
+    relatedPosts: string;
+    relatedProducts: string;
+    features: string;
+    back: string;
+    resources: string;
+    chapters: string;
+    docsHome: string;
+    onGitHub: string;
+    intro: string;
+    tutorial: string;
+    local: string;
+    excerpt: string;
+    chapter: string;
+    prev: string;
+    next: string;
+    desktop: string;
+    cross: string;
+    development: string;
+    descriptions: Record<string, string>;
     title: string;
     subtitle: string;
     docs: string;
@@ -154,6 +176,7 @@ export interface SiteDictionary {
     howBuilt: string;
   };
   search: {
+    post: string;
     title: string;
     placeholder: string;
     resultsCount: (n: number) => string;
@@ -179,19 +202,19 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       projects: "造物",
       about: "关于",
       home: "首页",
-      search: "搜索文章",
-      searchPlaceholder: "搜索文章",
+      search: "站内搜索",
+      searchPlaceholder: "站内搜索",
       openMenu: "打开导航菜单",
       switchTheme: "切换主题",
       switchLanguage: "切换语言",
     },
     command: {
       title: "站内搜索",
-      description: "搜索文章、页面或命令",
-      inputPlaceholder: "输入关键词搜索页面、文章或命令...",
+      description: "站内搜索、页面或命令",
+      inputPlaceholder: "搜索文章、造物、指南或命令…",
       empty: "未找到相关结果。",
       coreNav: "核心导航",
-      quickPosts: "快速直达文章",
+      quickPosts: "内容与指南",
       appearance: "外观与主题",
       lightMode: "浅色模式",
       darkMode: "深色模式",
@@ -282,6 +305,33 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       backToTop: "回顶部",
     },
     projects: {
+      all: "全部造物",
+      inProgress: "开发中",
+      guide: "使用指南",
+      relatedPosts: "相关文章",
+      relatedProducts: "文中提到的工具",
+      features: "主要功能",
+      back: "返回造物",
+      resources: "作品资源",
+      chapters: "文档章节",
+      docsHome: "GitHub 文档首页",
+      onGitHub: "在 GitHub 查看",
+      intro: "站内导读",
+      tutorial: "上手指南",
+      local: "本地预览",
+      excerpt: "阅读仓库文档节选",
+      chapter: "阅读本章完整文档",
+      prev: "上一节",
+      next: "下一节",
+      desktop: "桌面应用",
+      cross: "桌面与 Web",
+      development: "开发中 · 已有桌面版",
+      descriptions: {
+        montree: "在线文档精读与内置轻量浏览器",
+        dawnsight: "按字幕回看视频，留下带时间点的笔记",
+        autumnflow: "在同一个工作台使用多种编码智能体",
+        lexdistill: "用闪卡和针对性练习学日语、英语与韩语",
+      },
       title: "造物",
       subtitle: "从日常使用中发现问题，动手做一件工具。",
       docs: "功能与文档",
@@ -302,10 +352,11 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       howBuilt: "本站如何构建",
     },
     search: {
+      post: "文章",
       title: "站内搜索",
-      placeholder: "输入关键词搜索标题、摘要或标签...",
-      resultsCount: (n) => `共找到 ${n} 篇相关内容`,
-      empty: "没有匹配的文章，换个关键词试试。",
+      placeholder: "搜索文章、专栏、造物和指南…",
+      resultsCount: (n) => `共找到 ${n} 条结果`,
+      empty: "试试产品名、章节名或更短的关键词。",
     },
     footer: {
       source: "本站源码",
@@ -326,15 +377,15 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       about: "About",
       home: "Home",
       search: "Search",
-      searchPlaceholder: "Search notes",
+      searchPlaceholder: "Search",
       openMenu: "Open menu",
       switchTheme: "Toggle theme",
       switchLanguage: "Switch language",
     },
     command: {
       title: "Search",
-      description: "Search posts, pages, or commands",
-      inputPlaceholder: "Type to search posts, pages, or commands...",
+      description: "Search posts, projects, guides or commands",
+      inputPlaceholder: "Search posts, projects, guides or commands…",
       empty: "No matching results.",
       coreNav: "Navigation",
       quickPosts: "Quick Jump",
@@ -388,7 +439,8 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       likeAria: "Like this post",
       likedToast: "Thanks for reading",
       aiSummaryTitle: "AI Brief",
-      aiSummarySubtitle: "Objective overview of core concepts & open boundaries",
+      aiSummarySubtitle:
+        "Objective overview of core concepts & open boundaries",
       aiSummaryExpand: "Read",
       aiSummaryCollapse: "Collapse",
       aiSummaryGeneratedBy: (model) => `${model}`,
@@ -430,6 +482,34 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       backToTop: "Top",
     },
     projects: {
+      all: "All projects",
+      inProgress: "In development",
+      guide: "User guides",
+      relatedPosts: "Related reading",
+      relatedProducts: "Tools in this article",
+      features: "Features",
+      back: "Back to projects",
+      resources: "Resources",
+      chapters: "Chapters",
+      docsHome: "Docs on GitHub",
+      onGitHub: "View on GitHub",
+      intro: "Overview",
+      tutorial: "Getting started",
+      local: "Local preview",
+      excerpt: "Read excerpt",
+      chapter: "Read full chapter",
+      prev: "Previous",
+      next: "Next",
+      desktop: "Desktop",
+      cross: "Desktop and web",
+      development: "In development · Desktop available",
+      descriptions: {
+        montree: "Read and annotate online docs with a built-in browser.",
+        dawnsight: "Jump to a line of dialogue and save timestamped notes.",
+        autumnflow: "Work with multiple coding agents in one workspace.",
+        lexdistill:
+          "Study Japanese, English and Korean with flashcards and targeted practice.",
+      },
       title: "Projects",
       subtitle: "Small tools built from real friction in everyday work.",
       docs: "Guide & Docs",
@@ -439,7 +519,8 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
     about: {
       eyebrow: "About",
       heading: "Stillwater",
-      quote: "None can mirror themselves in running water; only in still water.",
+      quote:
+        "None can mirror themselves in running water; only in still water.",
       quoteSource: "Zhuangzi · De Chong Fu",
       intro1:
         "Stillwater is a living digital garden for software engineering, AI systems, and questions surfaced through reading and daily craft.",
@@ -450,10 +531,11 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       howBuilt: "How This Site Is Built",
     },
     search: {
+      post: "Post",
       title: "Search",
-      placeholder: "Search titles, excerpts, or tags...",
+      placeholder: "Search posts, series, projects and guides…",
       resultsCount: (n) => `${n} matching results`,
-      empty: "No matching posts found. Try another keyword.",
+      empty: "Try a product name or a shorter keyword.",
     },
     footer: {
       source: "Source",
@@ -473,19 +555,19 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       projects: "ツール",
       about: "概要",
       home: "ホーム",
-      search: "記事を検索",
-      searchPlaceholder: "記事を検索",
+      search: "サイト内検索",
+      searchPlaceholder: "サイト内検索",
       openMenu: "メニューを開く",
       switchTheme: "テーマ切替",
       switchLanguage: "言語切替",
     },
     command: {
       title: "サイト内検索",
-      description: "記事・ページ・コマンドを検索",
+      description: "記事・ツール・ガイド・コマンドを検索",
       inputPlaceholder: "キーワードを入力して検索...",
       empty: "一致する結果はありません。",
       coreNav: "ナビゲーション",
-      quickPosts: "記事へ移動",
+      quickPosts: "記事とガイド",
       appearance: "外観・テーマ",
       lightMode: "ライトモード",
       darkMode: "ダークモード",
@@ -578,6 +660,33 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       backToTop: "先頭へ",
     },
     projects: {
+      all: "すべてのツール",
+      inProgress: "開発中",
+      guide: "使い方",
+      relatedPosts: "関連記事",
+      relatedProducts: "記事で紹介したツール",
+      features: "主な機能",
+      back: "ツール一覧へ",
+      resources: "関連リンク",
+      chapters: "目次",
+      docsHome: "GitHub のドキュメント",
+      onGitHub: "GitHub で見る",
+      intro: "概要",
+      tutorial: "はじめに",
+      local: "ローカルプレビュー",
+      excerpt: "抜粋を読む",
+      chapter: "章の全文を読む",
+      prev: "前へ",
+      next: "次へ",
+      desktop: "デスクトップ",
+      cross: "デスクトップと Web",
+      development: "開発中 · デスクトップ版あり",
+      descriptions: {
+        montree: "内蔵ブラウザーでオンライン文書を読み、注釈を付ける",
+        dawnsight: "字幕から映像を見返し、時刻付きのメモを残す",
+        autumnflow: "複数のコーディングエージェントを一か所で使う",
+        lexdistill: "単語カードと個別練習で日本語・英語・韓国語を学ぶ",
+      },
       title: "ツール",
       subtitle: "日々の違和感から生まれた小さなソフトウェア。",
       docs: "ガイドとドキュメント",
@@ -598,10 +707,11 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       howBuilt: "サイトの構成",
     },
     search: {
-      title: "記事を検索",
-      placeholder: "タイトル・要約・タグで検索...",
-      resultsCount: (n) => `${n} 件の記事が見つかりました`,
-      empty: "一致する記事がありません。別のキーワードをお試しください。",
+      post: "記事",
+      title: "サイト内検索",
+      placeholder: "記事・連載・ツール・ガイドを検索…",
+      resultsCount: (n) => `${n} 件の結果`,
+      empty: "別のキーワードをお試しください。",
     },
     footer: {
       source: "ソースコード",
@@ -621,19 +731,19 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       projects: "프로젝트",
       about: "소개",
       home: "홈",
-      search: "글 검색",
-      searchPlaceholder: "글 검색",
+      search: "사이트 검색",
+      searchPlaceholder: "사이트 검색",
       openMenu: "메뉴 열기",
       switchTheme: "테마 전환",
       switchLanguage: "언어 전환",
     },
     command: {
       title: "사이트 검색",
-      description: "글, 페이지 또는 명령 검색",
+      description: "글, 프로젝트, 가이드 또는 명령 검색",
       inputPlaceholder: "키워드를 입력해 검색하세요...",
       empty: "일치하는 결과가 없습니다.",
       coreNav: "탐색",
-      quickPosts: "글 바로가기",
+      quickPosts: "글과 가이드",
       appearance: "테마 설정",
       lightMode: "라이트 모드",
       darkMode: "다크 모드",
@@ -726,6 +836,34 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       backToTop: "맨 위로",
     },
     projects: {
+      all: "모든 프로젝트",
+      inProgress: "개발 중",
+      guide: "사용 가이드",
+      relatedPosts: "관련 글",
+      relatedProducts: "글에서 소개한 도구",
+      features: "주요 기능",
+      back: "프로젝트 목록으로",
+      resources: "관련 링크",
+      chapters: "목차",
+      docsHome: "GitHub 문서",
+      onGitHub: "GitHub에서 보기",
+      intro: "개요",
+      tutorial: "시작하기",
+      local: "로컬 미리보기",
+      excerpt: "발췌문 읽기",
+      chapter: "전체 내용 읽기",
+      prev: "이전",
+      next: "다음",
+      desktop: "데스크톱",
+      cross: "데스크톱 및 웹",
+      development: "개발 중 · 데스크톱 버전 제공",
+      descriptions: {
+        montree: "내장 브라우저로 온라인 문서를 읽고 주석을 남겨요.",
+        dawnsight: "자막으로 영상을 찾아보고 시간과 함께 메모해요.",
+        autumnflow: "여러 코딩 에이전트를 한 작업 공간에서 사용해요.",
+        lexdistill:
+          "플래시 카드와 맞춤 연습으로 일본어, 영어, 한국어를 배워요.",
+      },
       title: "프로젝트",
       subtitle: "일상의 불편함에서 출발해 직접 만든 도구들.",
       docs: "가이드 및 문서",
@@ -746,10 +884,11 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       howBuilt: "사이트 아키텍처",
     },
     search: {
-      title: "글 검색",
-      placeholder: "제목, 요약 또는 태그로 검색...",
+      post: "글",
+      title: "사이트 검색",
+      placeholder: "글, 연재, 프로젝트, 가이드 검색…",
       resultsCount: (n) => `총 ${n}개의 결과`,
-      empty: "일치하는 글이 없습니다. 다른 키워드로 검색해 보세요.",
+      empty: "다른 키워드로 검색해 보세요.",
     },
     footer: {
       source: "소스 코드",
@@ -779,9 +918,7 @@ function detectBrowserLocale(): SiteLocale {
 }
 
 function getBcp47(locale: SiteLocale): string {
-  return (
-    SITE_LOCALES.find((item) => item.code === locale)?.bcp47 ?? "zh-CN"
-  );
+  return SITE_LOCALES.find((item) => item.code === locale)?.bcp47 ?? "zh-CN";
 }
 
 interface SiteLocaleContextValue {

@@ -143,7 +143,7 @@ export function PostListView({
                         : "bg-background/40 backdrop-blur-sm",
                     )}
                   >
-                    #{tag.name}
+                    {tag.name}
                   </Button>
                 </Link>
               ))}

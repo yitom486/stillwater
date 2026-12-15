@@ -6,6 +6,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
+import { parseMarkdown } from "@tanstack/markdown";
+import katex from "katex";
+import { parse, type DefaultTreeAdapterTypes } from "parse5";
+import { formulaPattern, summaryMath } from "../src/lib/summary-math";
 import { parseSourceFile, publication, resolveContentRoot } from "./publication";
 import type {
   PostAiSummary,
@@ -22,8 +26,10 @@ const IGNORED_DOCS = new Set([
   "CHANGELOG",
 ]);
 const SUMMARY_LOCALES: SummaryLocale[] = ["zh", "en", "ja", "ko"];
-const SUMMARY_CACHE_PATH = path.resolve("src/ai-summaries.json");
+export const CLOUD_NOTES = path.resolve("src/ai-summaries.json");
+export const LOCAL_NOTES = path.resolve("src/local-ai-summaries.json");
 const PROMPT_VERSION = "v4-objective-brief";
+const MATH_PROMPT_VERSION = "v5-math";
 
 interface ProviderConfig {
   provider: string;
@@ -33,7 +39,23 @@ interface ProviderConfig {
   reasoningEffort?: string;
 }
 
-function resolveProvider(): ProviderConfig | null {
+export function localProvider(env: NodeJS.ProcessEnv): ProviderConfig {
+  const url = new URL(env.AI_SUMMARY_LOCAL_BASE_URL || "http://127.0.0.1:11434/v1");
+  if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) ||
+      !["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
+    throw new Error("AI_SUMMARY_LOCAL_BASE_URL must point to a loopback HTTP endpoint");
+  }
+  const model = env.AI_SUMMARY_LOCAL_MODEL?.trim();
+  if (!model) throw new Error("Set AI_SUMMARY_LOCAL_MODEL to an installed model or import a reviewed note with --import. No cloud request was made.");
+  return {
+    provider: "local",
+    baseUrl: url.href.replace(/\/+$/, ""),
+    apiKey: env.AI_SUMMARY_LOCAL_API_KEY?.trim() || "",
+    model,
+  };
+}
+
+function cloudProvider(): ProviderConfig | null {
   const explicitKey =
     process.env.AI_SUMMARY_API_KEY?.trim() ||
     process.env.OPENCODE_API_KEY?.trim();
@@ -73,7 +95,40 @@ function resolveProvider(): ProviderConfig | null {
   return null;
 }
 
-function stripToPlainText(text: string, isHtml: boolean): string {
+// KaTeX includes both MathML and a visual HTML copy. Keep the TeX source once.
+function readMathHtml(html: string) {
+  type Node = DefaultTreeAdapterTypes.Node;
+  function findTex(node: Node): string | undefined {
+    if (!("childNodes" in node)) return;
+    if (node.nodeName === "annotation" && "attrs" in node &&
+        node.attrs.some(a => a.name === "encoding" && a.value === "application/x-tex")) {
+      return node.childNodes.map(child => "value" in child ? child.value : "").join("").trim();
+    }
+    for (const child of node.childNodes) {
+      const tex = findTex(child);
+      if (tex) return tex;
+    }
+  }
+  function read(node: Node): string {
+    if ("value" in node) return node.value;
+    if (!("childNodes" in node) || /^(script|style|noscript|svg|template)$/.test(node.nodeName)) return "";
+    if ("attrs" in node) {
+      const classes = node.attrs.find(a => a.name === "class")?.value.split(/\s+/) ?? [];
+      const display = classes.includes("katex-display") ||
+        node.attrs.some(a => a.name === "display" && a.value === "block");
+      if (display || classes.includes("katex") || node.tagName === "math") {
+        const tex = findTex(node);
+        const marker = display ? "$$" : "$";
+        if (tex) return marker + tex + marker;
+      }
+    }
+    return node.childNodes.map(read).join(" ");
+  }
+  return read(parse(html)).replace(/\s+/g, " ").trim();
+}
+
+export function stripToPlainText(text: string, isHtml: boolean): string {
+  if (isHtml && text.includes("application/x-tex")) return readMathHtml(text);
   const cleaned = isHtml
     ? text
         .replace(/<!--[\s\S]*?-->/g, " ")
@@ -131,8 +186,30 @@ export function extractJsonObject(raw: string): Record<string, unknown> | null {
   }
 }
 
-export function hasValidSummaryLocales(entry: PostAiSummary | undefined): boolean {
-  if (!entry || entry.promptVersion !== PROMPT_VERSION || !entry.locales) {
+export function summaryVersion(body: string): string {
+  if (!body.includes("$")) return PROMPT_VERSION;
+  let hasMath = false;
+  parseMarkdown(body, { allowHtml: false, extensions: [summaryMath(() => { hasMath = true; })] });
+  return hasMath ? MATH_PROMPT_VERSION : PROMPT_VERSION;
+}
+
+export function validateSummaryMath(note: string, locale: SummaryLocale) {
+  if (/[\b\f]/.test(note)) throw new Error("Invalid JSON escape in " + locale + " reader note");
+  let count = 0;
+  parseMarkdown(note, {
+    allowHtml: false,
+    extensions: [summaryMath((latex, displayMode) => {
+      if (/[\r\t]/.test(latex)) throw new Error("Invalid JSON escape in " + locale + " formula");
+      katex.renderToString(latex, { displayMode, throwOnError: true, trust: false, maxSize: 20 });
+      count++;
+    })],
+  });
+  if (!count) throw new Error("Missing delimited math in " + locale + " reader note");
+  return count;
+}
+
+export function hasValidSummaryLocales(entry: PostAiSummary | undefined, version = PROMPT_VERSION): boolean {
+  if (!entry || entry.promptVersion !== version || !entry.locales) {
     return false;
   }
   return SUMMARY_LOCALES.every(
@@ -140,18 +217,48 @@ export function hasValidSummaryLocales(entry: PostAiSummary | undefined): boolea
   );
 }
 
-function buildContextExcerpt(plainBody: string, budget = 16000): string {
-  if (plainBody.length <= budget) return plainBody;
-  const head = plainBody.slice(0, 6000);
-  const tail = plainBody.slice(-4500);
+export function loadNotes(file: string): Record<string, PostAiSummary> {
+  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+}
+
+export function summaryInput(postType: PostType, file: string, meta: Record<string, unknown>, body: string) {
+  const title = typeof meta.title === "string" && meta.title.trim()
+    ? meta.title.trim() : path.basename(file, path.extname(file));
+  const summary = meta.excerpt ?? meta.summary ?? meta.description;
+  const excerpt = typeof summary === "string" ? summary.trim() : "";
+  const plainBody = stripToPlainText(body, path.extname(file).toLowerCase() === ".html");
+  const contentHash = createHash("sha256")
+    .update([postType, title, excerpt, plainBody].join("\n"))
+    .digest("hex").slice(0, 16);
+  return { title, excerpt, plainBody, contentHash, promptVersion: summaryVersion(plainBody) };
+}
+
+export function selectSummary(input: { contentHash: string; promptVersion: string }, ...notes: (PostAiSummary | undefined)[]) {
+  return notes.find(note => note?.contentHash === input.contentHash &&
+    hasValidSummaryLocales(note, input.promptVersion)) ?? null;
+}
+
+export function buildContextExcerpt(plainBody: string): string {
+  if (plainBody.length <= 16000) return plainBody;
+  const formulas = Array.from(plainBody.matchAll(formulaPattern));
+  function excerpt(start: number, end: number) {
+    for (const match of formulas) {
+      const after = match.index + match[0].length;
+      if (match.index < start && start < after) start = after;
+      if (match.index < end && end < after) end = match.index;
+    }
+    return plainBody.slice(start, end);
+  }
+  const head = excerpt(0, 6000);
+  const tail = excerpt(plainBody.length - 4500, plainBody.length);
   const midStart = 6000;
   const midSpan = plainBody.length - 10500;
   const sliceLen = 2750;
   const mid1Pos = midStart + Math.floor(midSpan * 0.25);
   const mid2Pos = midStart + Math.floor(midSpan * 0.65);
-  const mid1 = plainBody.slice(mid1Pos, mid1Pos + sliceLen);
-  const mid2 = plainBody.slice(mid2Pos, mid2Pos + sliceLen);
-  return [
+  const mid1 = excerpt(mid1Pos, mid1Pos + sliceLen);
+  const mid2 = excerpt(mid2Pos, mid2Pos + sliceLen);
+  const sampled = [
     head,
     "\n[... middle excerpt 1 ...]\n",
     mid1,
@@ -160,6 +267,12 @@ function buildContextExcerpt(plainBody: string, budget = 16000): string {
     "\n[... closing section ...]\n",
     tail,
   ].join("");
+  // A long essay may have a single mathematical example outside all four slices.
+  if (formulas.length && summaryVersion(sampled) !== MATH_PROMPT_VERSION) {
+    const first = formulas[0];
+    return sampled + "\n[...]\n" + excerpt(Math.max(0, first.index - 120), first.index + first[0].length + 120);
+  }
+  return sampled;
 }
 
 async function generateFourLanguageNotes(
@@ -170,6 +283,7 @@ async function generateFourLanguageNotes(
     title: string;
     excerpt: string;
     plainBody: string;
+    promptVersion: string;
   },
   options: {
     attempt: number;
@@ -188,9 +302,13 @@ async function generateFourLanguageNotes(
     "   - 元话语套话：“本文探讨了”“这篇文章”“作者指出”“文章认为”“读完”“我认为”",
     "   请直接陈述问题、机制与观点本身。",
     "4. 四语自然表达：中、英、日、韩各自用流畅、克制的母语书面语独立完成，四语均遵守上述反吹捧与去套话约束。",
+    ...(post.promptVersion === MATH_PROMPT_VERSION ? [
+      "5. 四种语言各自保留关键公式和变量，使用 KaTeX 支持的 LaTeX。行内公式写成 $X_n$，独立公式用 $$...$$ 并在前后留空行。不要用代码、裸下标或 Unicode 符号拼公式。无需抄录所有推导。",
+      '6. 输出合法 JSON，公式中的反斜杠须转义。示例 {"zh":"设边长为 $s_n$。\\n\\n$$D_N=\\\\sum_{n=3}^{N}s_n$$"}。',
+    ] : []),
   ].join("\n");
 
-  const sampledBody = buildContextExcerpt(post.plainBody, 16000);
+  const sampledBody = buildContextExcerpt(post.plainBody);
   const userPrompt = [
     `标题：${post.title}`,
     post.excerpt ? `引言：${post.excerpt}` : "",
@@ -202,8 +320,8 @@ async function generateFourLanguageNotes(
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
-    Authorization: `Bearer ${config.apiKey}`,
   };
+  if (config.apiKey) headers.Authorization = `Bearer ${config.apiKey}`;
   if (config.baseUrl.includes("opencode.ai")) {
     headers["x-opencode-session"] = `stillwater-notes-${post.slug}-a${options.attempt}`;
   }
@@ -224,6 +342,7 @@ async function generateFourLanguageNotes(
 
   const response = await fetch(`${config.baseUrl}/chat/completions`, {
     method: "POST",
+    redirect: "error",
     signal: AbortSignal.timeout(options.timeoutMs),
     headers,
     body: JSON.stringify(payload),
@@ -249,12 +368,17 @@ async function generateFourLanguageNotes(
     throw new Error("Could not parse JSON object from model response");
   }
 
+  return validateLocales(parsed, post.promptVersion);
+}
+
+export function validateLocales(parsed: Record<string, unknown>, promptVersion: string) {
   const locales = {} as Record<SummaryLocale, string>;
   for (const loc of SUMMARY_LOCALES) {
     const raw = parsed[loc];
     if (typeof raw !== "string" || raw.trim().length < 20) {
       throw new Error(`Missing or invalid "${loc}" reader note`);
     }
+    if (promptVersion === MATH_PROMPT_VERSION) validateSummaryMath(raw, loc);
     locales[loc] = raw.trim();
   }
 
@@ -263,7 +387,9 @@ async function generateFourLanguageNotes(
 
 async function main() {
   const args = process.argv.slice(2);
-  const force = args.includes("--force");
+  const cloud = args.includes("--cloud");
+  const importing = args.includes("--import");
+  const force = args.includes("--force") || importing;
   const slugArg = args
     .find((a) => a.startsWith("--slug="))
     ?.slice("--slug=".length);
@@ -272,21 +398,11 @@ async function main() {
     ?.slice("--limit=".length);
   const maxPerRun = limitRaw ? Math.max(1, Number.parseInt(limitRaw, 10)) : 50;
 
-  const config = resolveProvider();
-  if (!config) {
-    console.log(
-      "[stillwater:ai] No AI credentials configured (OPENCODE_API_KEY / AI_SUMMARY_API_KEY / CLOUDFLARE_AI_API_TOKEN). Skipping reader notes generation.",
-    );
-    return;
-  }
-
+  if (importing && (!slugArg || cloud)) throw new Error("--import requires --slug and cannot use --cloud");
+  const cachePath = cloud ? CLOUD_NOTES : LOCAL_NOTES;
+  const localNotes = loadNotes(LOCAL_NOTES);
+  const cache = cloud ? loadNotes(CLOUD_NOTES) : localNotes;
   const contentRoot = resolveContentRoot();
-  const cache: Record<string, PostAiSummary> = existsSync(SUMMARY_CACHE_PATH)
-    ? (JSON.parse(readFileSync(SUMMARY_CACHE_PATH, "utf-8")) as Record<
-        string,
-        PostAiSummary
-      >)
-    : {};
 
   const now = Date.now();
   const activeSlugs = new Set<string>();
@@ -297,6 +413,7 @@ async function main() {
     excerpt: string;
     plainBody: string;
     contentHash: string;
+    promptVersion: string;
   }> = [];
 
   for (const postType of ["articles", "ideas"] as const) {
@@ -314,41 +431,20 @@ async function main() {
       const slug = typeof meta.slug === "string" ? meta.slug.trim() : "";
       if (!slug) continue;
 
-      const title =
-        typeof meta.title === "string" && meta.title.trim()
-          ? meta.title.trim()
-          : path.basename(filePath, path.extname(filePath));
-      const summary = meta.excerpt ?? meta.summary ?? meta.description;
-      const excerpt = typeof summary === "string" ? summary.trim() : "";
-      const plainBody = stripToPlainText(body, isHtml);
-      if (plainBody.length < 160) continue;
+      if (slugArg && slug !== slugArg) continue;
+      const input = summaryInput(postType, filePath, meta, body);
+      if (input.plainBody.length < 160) continue;
 
       activeSlugs.add(slug);
-      if (slugArg && slug !== slugArg) continue;
-
-      const contentHash = createHash("sha256")
-        .update(`${postType}\n${title}\n${excerpt}\n${plainBody}`)
-        .digest("hex")
-        .slice(0, 16);
-
-      const existing = cache[slug];
-      if (!force && existing?.contentHash === contentHash && hasValidSummaryLocales(existing)) {
-        continue;
-      }
-
-      candidates.push({
-        postType,
-        slug,
-        title,
-        excerpt,
-        plainBody,
-        contentHash,
-      });
+      if (cloud && selectSummary(input, localNotes[slug])) continue;
+      if (!force && selectSummary(input, cache[slug])) continue;
+      candidates.push({ postType, slug, ...input });
     }
   }
 
   let pruned = 0;
-  if (!slugArg) {
+  if (slugArg && !activeSlugs.has(slugArg)) throw new Error("No eligible published post for " + slugArg);
+  if (cloud && !slugArg) {
     for (const cachedSlug of Object.keys(cache)) {
       if (!activeSlugs.has(cachedSlug)) {
         delete cache[cachedSlug];
@@ -363,7 +459,7 @@ async function main() {
       sorted[key] = cache[key]!;
     }
     writeFileSync(
-      SUMMARY_CACHE_PATH,
+      cachePath,
       `${JSON.stringify(sorted, null, 2)}\n`,
       "utf-8",
     );
@@ -377,12 +473,28 @@ async function main() {
       );
     } else {
       console.log(
-        `[stillwater:ai] All published posts already have up-to-date ${PROMPT_VERSION} reader notes (${Object.keys(cache).length} cached).`,
+        `[stillwater:ai] All matched posts have up-to-date reader notes (${Object.keys(cache).length} cached).`,
       );
     }
     return;
   }
 
+  if (importing) {
+    const post = candidates[0]!;
+    const data = JSON.parse(readFileSync(0, "utf8"));
+    if (typeof data.model !== "string" || !data.model.trim()) throw new Error("A model name is required");
+    cache[post.slug] = {
+      provider: "assistant", model: data.model.trim(), generatedAt: new Date().toISOString(),
+      contentHash: post.contentHash, promptVersion: post.promptVersion,
+      locales: validateLocales(data.locales, post.promptVersion),
+    };
+    persistCache();
+    console.log("[stillwater:ai] Imported " + post.slug);
+    return;
+  }
+
+  const config = cloud ? cloudProvider() : localProvider(process.env);
+  if (!config) throw new Error("No cloud AI credentials configured.");
   const envConcurrency = Number.parseInt(
     process.env.AI_SUMMARY_CONCURRENCY ?? "",
     10,
@@ -390,12 +502,12 @@ async function main() {
   const targetConcurrency =
     Number.isFinite(envConcurrency) && envConcurrency > 0
       ? Math.min(20, envConcurrency)
-      : 10;
+      : cloud ? 10 : 1;
 
   const batch = candidates.slice(0, maxPerRun);
   const concurrency = Math.min(targetConcurrency, batch.length);
   console.log(
-    `[stillwater:ai] Generating ${PROMPT_VERSION} 4-language reader notes for ${batch.length}/${candidates.length} post(s) via ${config.provider} (${config.model}, effort=${config.reasoningEffort ?? "default"}, concurrency=${concurrency})...`,
+    `[stillwater:ai] Generating 4-language reader notes for ${batch.length}/${candidates.length} post(s) via ${config.provider} (${config.model}, effort=${config.reasoningEffort ?? "default"}, concurrency=${concurrency})...`,
   );
 
   const attemptPlans = [
@@ -425,7 +537,7 @@ async function main() {
             });
             cache[post.slug] = {
               contentHash: post.contentHash,
-              promptVersion: PROMPT_VERSION,
+              promptVersion: post.promptVersion,
               provider: config.provider,
               model: config.model,
               ...(plan.reasoningEffort
@@ -467,9 +579,10 @@ async function main() {
   if (updated > 0 || pruned > 0) {
     persistCache();
     console.log(
-      `[stillwater:ai] Saved ${updated} updated${pruned > 0 ? `, pruned ${pruned} stale` : ""} reader note(s) to src/ai-summaries.json (${Object.keys(cache).length} active)`,
+      `[stillwater:ai] Saved ${updated} updated${pruned > 0 ? `, pruned ${pruned} stale` : ""} reader note(s) to ${path.basename(cachePath)} (${Object.keys(cache).length} active)`,
     );
   }
+  if (updated < batch.length) process.exitCode = 1;
 }
 
 if (import.meta.main) {

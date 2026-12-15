@@ -8,19 +8,20 @@ export const KatexMath = ({
   latex: string;
   isBlock: boolean;
 }) => {
-  // 在服务端直接渲染 KaTeX
-  let html = "";
+  let html: string;
   try {
     html = katex.renderToString(latex, {
       displayMode: isBlock,
-      throwOnError: false,
+      throwOnError: true,
+      trust: false,
+      maxSize: 20,
     });
-  } catch (err) {
-    console.error("KaTeX error", err);
-    html = `<span class="text-destructive">Math Error: ${latex}</span>`;
+  } catch {
+    return <span className="font-mono text-sm">{latex}</span>;
   }
 
-  return React.createElement(isBlock ? "div" : "span", {
+  // Display equations can also occur inside a Markdown paragraph.
+  return React.createElement("span", {
     className: isBlock ? "math-block" : "math-inline",
     dangerouslySetInnerHTML: { __html: html },
   });

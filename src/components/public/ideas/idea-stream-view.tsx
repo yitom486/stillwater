@@ -2,6 +2,7 @@ import { ArrowUpRight, Check, Copy } from "lucide-react";
 import { useMemo, useState } from "react";
 import Image from "@/components/compat/app-image";
 import Link from "@/components/compat/app-link";
+import { Badge } from "@/components/ui/badge";
 import type { ApiData, PostShortResponse } from "@/lib/legacy-types";
 import { getSafeImageUrl, getThumbnailUrl } from "@/lib/media-utils";
 import { routes } from "@/lib/routes";
@@ -188,19 +189,20 @@ export function IdeaStreamView({
                       </p>
                     )}
 
-                    <div className="hidden flex-wrap items-center justify-between gap-3 pt-1 sm:flex">
-                      <div className="flex flex-wrap gap-1.5">
+                    <div className="hidden items-center gap-4 pt-1 sm:flex">
+                      <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
                         {post.tags.slice(0, 4).map((tag) => (
-                          <span
+                          <Badge
                             key={tag.id}
-                            className="rounded-full border border-border/65 bg-muted/40 px-2.5 py-0.5 font-mono text-xs text-muted-foreground"
+                            variant="secondary"
+                            className="h-auto max-w-full rounded-md border-none bg-muted/60 px-2 py-0.5 font-normal whitespace-normal text-muted-foreground [overflow-wrap:anywhere]"
                           >
-                            #{tag.name}
-                          </span>
+                            {tag.name}
+                          </Badge>
                         ))}
                       </div>
 
-                      <div className="flex items-center gap-3 font-mono text-xs text-muted-foreground">
+                      <div className="flex shrink-0 items-center gap-3 text-xs whitespace-nowrap text-muted-foreground">
                         <button
                           type="button"
                           onClick={(e) => void handleCopy(e, post)}

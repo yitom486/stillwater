@@ -1,3 +1,4 @@
+import { RelatedProjects } from "@/components/public/projects/related-content";
 import { ArrowLeft, ArrowRight, Loader2, Maximize2, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import Link from "@/components/compat/app-link";
@@ -304,6 +305,8 @@ export function HtmlPostView({ post }: HtmlPostViewProps) {
           sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation allow-forms"
         />
       </div>
+
+      <div className="mx-auto max-w-5xl px-4 md:px-6"><RelatedProjects post={post} /></div>
 
       {(previous || next) && (
         <div className="border-t border-border/60 bg-background/80">

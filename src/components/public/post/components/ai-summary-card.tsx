@@ -2,10 +2,33 @@
 
 import { Markdown } from "@tanstack/markdown/react";
 import { ChevronDown, Sparkles } from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import type { PostAiSummary, SummaryLocale } from "@/lib/content-types";
 import { SITE_LOCALES, useSiteLocale } from "@/lib/site-i18n";
+import { summaryMath } from "@/lib/summary-math";
 import { cn } from "@/lib/utils";
+
+const KatexMath = lazy(() =>
+  import("@/components/public/mdx/components/katex-math").then(({ KatexMath }) => ({ default: KatexMath })),
+);
+const extensions = [summaryMath()];
+const components = {
+  SummaryMath({ latex, mode }: { latex: string; mode: string }) {
+    return (
+      <Suspense fallback={<span>{latex}</span>}>
+        <KatexMath latex={latex} isBlock={mode === "display"} />
+      </Suspense>
+    );
+  },
+};
+
+export function SummaryMarkdown({ note }: { note: string }) {
+  return (
+    <Markdown allowHtml={false} extensions={extensions} components={components}>
+      {note}
+    </Markdown>
+  );
+}
 
 interface AiSummaryCardProps {
   summary: PostAiSummary | null;
@@ -136,7 +159,7 @@ export function AiSummaryCard({
           </div>
 
           <div className="prose prose-sm dark:prose-invert max-w-none prose-headings:font-serif prose-headings:font-semibold prose-headings:tracking-tight prose-p:leading-7 prose-p:text-foreground/90 prose-blockquote:border-l-seal/70 prose-blockquote:text-muted-foreground prose-strong:text-foreground prose-li:text-foreground/85 prose-code:rounded prose-code:bg-muted/70 prose-code:px-1.5 prose-code:py-0.5 prose-code:text-[12px] prose-code:before:content-none prose-code:after:content-none">
-            <Markdown allowHtml={false}>{note}</Markdown>
+            <SummaryMarkdown note={note} />
           </div>
         </div>
       )}

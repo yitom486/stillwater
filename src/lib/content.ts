@@ -7,7 +7,6 @@ import type {
   ContentPost,
   PostSortOrder,
   PostType,
-  SearchDocument,
   TagSummary,
 } from "@/lib/content-types";
 
@@ -122,11 +121,4 @@ export function getHotTags(postType?: PostType, limit = 10): TagSummary[] {
       slug: name.toLowerCase().replace(/\s+/g, "-"),
       count,
     }));
-}
-
-export function getSearchIndex(): SearchDocument[] {
-  return CONTENT_POSTS.map(({ postType, slug, title, excerpt, categoryName, categorySlug, tags, publishedAt }) => ({
-    postType, slug, title, excerpt, categoryName, categorySlug, publishedAt,
-    tags: tags.map((tag) => tag.name),
-  }));
 }

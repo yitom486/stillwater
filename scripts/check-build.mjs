@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { preview } from "vite";
 
 const server = await preview({ preview: { host: "127.0.0.1", open: false }, logLevel: "error" });
@@ -14,6 +14,23 @@ try {
   }
   const homepage = await (await request("/")).text();
   assert.ok(!homepage.includes("rawContent"));
+  const index = JSON.parse(readFileSync("src/content-generated/guide-search.json", "utf8"));
+  const projects = new Set();
+  for (const [key, guide] of Object.entries(index)) {
+    const [project, chapter] = key.split("/");
+    projects.add(project);
+    assert.ok(guide.text.trim(), key);
+    const chapterPage = await (await request(`/projects/${project}?doc=${chapter}`)).text();
+    assert.ok(chapterPage.includes('id="guide"') && chapterPage.includes("markdown-body"), key);
+  }
+  for (const project of projects) {
+    const path = "/projects/" + project;
+    assert.ok(homepage.includes(`href="${path}"`), path);
+    const result = await (await request("/search?search=" + encodeURIComponent(project))).text();
+    assert.ok(result.includes(`href="${path}"`) && result.includes(`href="${path}?doc=`), project);
+    await (await request("/images/projects/" + project + ".png", 200, "image/png")).arrayBuffer();
+  }
+  console.log(`Verified ${projects.size} project searches and ${Object.keys(index).length} guide routes`);
   const resume = await request("/resume", 302);
   assert.equal(resume.headers.get("location"), "/about");
   for (const path of ["/rss.xml", "/llms.txt", "/llms-full.txt", "/about", "/search"]) {

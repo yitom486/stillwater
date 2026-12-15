@@ -1,6 +1,8 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { siteConfig } from "@/config/site";
 import Link from "@/components/compat/app-link";
+import { RelatedPosts } from "@/components/public/projects/related-content";
+import { useSiteLocale } from "@/lib/site-i18n";
 import { ArrowLeft } from "lucide-react";
 import { getProductBySlug } from "@/config/products";
 import {
@@ -19,8 +21,12 @@ const sources = import.meta.glob<RepositoryGuide>(
 );
 
 export const Route = createFileRoute("/projects/$slug")({
-  validateSearch: (search: Record<string, unknown>): { doc?: string } =>
-    typeof search.doc === "string" ? { doc: search.doc } : {},
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { doc?: string; full?: boolean } => ({
+    doc: typeof search.doc === "string" ? search.doc : undefined,
+    full: search.full === true || undefined,
+  }),
   loaderDeps: ({ search }) => ({ doc: search.doc }),
   beforeLoad: ({ params }) => {
     if (params.slug === "inkdown") {
@@ -76,10 +82,12 @@ export const Route = createFileRoute("/projects/$slug")({
 function ProductDetailPage() {
   const { product, chapter, markdown, source } = Route.useLoaderData();
 
+  const { t } = useSiteLocale();
+  const { full } = Route.useSearch();
   const resources = [
-    { label: "下载客户端", href: product.releasesUrl },
-    { label: "查看源码", href: product.githubUrl },
-    { label: "阅读指南", href: "#docs" },
+    { label: t.projects.download, href: product.releasesUrl },
+    { label: t.projects.source, href: product.githubUrl },
+    { label: t.projects.guide, href: "#docs" },
   ];
 
   return (
@@ -90,22 +98,24 @@ function ProductDetailPage() {
           className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary"
         >
           <ArrowLeft className="size-4" />
-          返回造物
+          {t.projects.back}
         </Link>
         <div className="flex flex-wrap items-baseline gap-3">
           <h1 className="font-serif text-4xl font-semibold sm:text-5xl">
             {product.name}
           </h1>
           <span className="text-sm text-muted-foreground">
-            {product.statusText}
+            {t.projects[product.platform]}
           </span>
         </div>
-        <p className="font-serif text-xl leading-relaxed">{product.tagline}</p>
-        <p className="max-w-3xl leading-8 text-muted-foreground">
+        <p className="font-serif text-xl leading-relaxed">
+          {t.projects.descriptions[product.slug] ?? product.tagline}
+        </p>
+        <p lang="zh-CN" className="max-w-3xl leading-8 text-muted-foreground">
           {product.summary}
         </p>
         <nav
-          aria-label="作品资源"
+          aria-label={t.projects.resources}
           className="flex flex-wrap gap-x-6 gap-y-3 text-sm text-primary"
         >
           {resources.map(({ label, href }) => (
@@ -120,8 +130,10 @@ function ProductDetailPage() {
         </nav>
       </header>
       <section id="features" className="scroll-mt-24 border-t pt-8">
-        <h2 className="font-serif text-2xl font-semibold">主要功能</h2>
-        <dl className="mt-4 divide-y">
+        <h2 className="font-serif text-2xl font-semibold">
+          {t.projects.features}
+        </h2>
+        <dl lang="zh-CN" className="mt-4 divide-y">
           {product.features.map((feature) => (
             <div
               key={feature.title}
@@ -140,7 +152,9 @@ function ProductDetailPage() {
         chapter={chapter}
         markdown={markdown}
         source={source}
+        expanded={full}
       />
+      <RelatedPosts product={product} />
     </article>
   );
 }

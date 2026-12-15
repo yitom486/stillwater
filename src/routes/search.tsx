@@ -1,88 +1,114 @@
-import { createFileRoute } from "@tanstack/react-router";
-import Fuse from "fuse.js";
-import { AlertCircle, Search as SearchIcon, SearchX } from "lucide-react";
-import { useMemo, useState } from "react";
-import { PostCard } from "@/components/public/post/views/post-card";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowRight, Search, SearchX } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Input } from "@/components/ui/input";
 import { siteConfig } from "@/config/site";
-import { getAllPublishedPosts } from "@/lib/content";
+import {
+  createSearch,
+  destination,
+  siteEntries,
+  snippet,
+} from "@/lib/site-search";
 import { useSiteLocale } from "@/lib/site-i18n";
 
 export const Route = createFileRoute("/search")({
   validateSearch: (search: Record<string, unknown>) => ({
     search: typeof search.search === "string" ? search.search : undefined,
   }),
-  head: () => ({
-    meta: [{ title: `Search | ${siteConfig.name}` }],
-  }),
+  head: () => ({ meta: [{ title: `Search | ${siteConfig.name}` }] }),
   component: SearchPage,
 });
 
 function SearchPage() {
   const { t } = useSiteLocale();
-  const { search: initialQuery = "" } = Route.useSearch();
-  const [query, setQuery] = useState(initialQuery);
-  const allPosts = useMemo(() => getAllPublishedPosts(), []);
+  const { search = "" } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const [query, setQuery] = useState(search);
+  useEffect(() => setQuery(search), [search]);
+  useEffect(() => {
+    if (query === search) return;
+    const timer = setTimeout(() => {
+      void navigate({
+        search: { search: query || undefined },
+        replace: true,
+        resetScroll: false,
+      });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [navigate, query, search]);
 
-  const fuse = useMemo(
+  const entries = useMemo(() => siteEntries(t), [t]);
+  const find = useMemo(() => createSearch(entries), [entries]);
+  const matches = useMemo(
     () =>
-      new Fuse(allPosts, {
-        keys: ["title", "excerpt", "categoryName", "tags.name"],
-        threshold: 0.35,
-      }),
-    [allPosts],
+      query.trim()
+        ? find(query)
+        : entries.filter((item) => item.kind === "project"),
+    [entries, find, query],
   );
-
-  const matchedPosts = useMemo(() => {
-    const trimmed = query.trim();
-    if (!trimmed) return [];
-    return fuse.search(trimmed).map((res) => res.item);
-  }, [fuse, query]);
+  const labels = {
+    project: t.projects.title,
+    guide: t.projects.guide,
+    post: t.search.post,
+    column: t.home.columnsTitle,
+  };
 
   return (
-    <div className="container mx-auto min-h-screen max-w-[1440px] px-4 py-8 md:py-12">
-      <div className="mx-auto mb-10 max-w-2xl">
-        <div className="relative">
-          <SearchIcon className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t.search.placeholder}
-            className="w-full rounded-xl border border-border bg-card py-3 pl-11 pr-4 text-sm outline-none transition-colors focus:border-primary/60"
-          />
-        </div>
+    <div className="mx-auto min-h-screen max-w-3xl px-5 py-10 sm:px-8 sm:py-16">
+      <h1 className="mb-6 font-serif text-3xl font-semibold">
+        {t.search.title}
+      </h1>
+      <div className="relative">
+        <Search
+          aria-hidden
+          className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+        />
+        <Input
+          type="search"
+          aria-label={t.search.title}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={t.search.placeholder}
+          className="h-12 rounded-xl bg-card pl-11 pr-4"
+        />
       </div>
-
-      {!query.trim() ? (
-        <div className="flex min-h-[35vh] flex-col items-center justify-center p-8 text-center">
-          <AlertCircle className="mb-4 h-12 w-12 text-muted-foreground opacity-50" />
-          <h2 className="mb-2 text-xl font-semibold">{t.search.title}</h2>
-          <p className="text-muted-foreground">
-            {t.home.postsCount(allPosts.length)}
-          </p>
-        </div>
-      ) : matchedPosts.length === 0 ? (
-        <div className="flex min-h-[35vh] flex-col items-center justify-center p-8 text-center">
-          <SearchX className="mb-4 h-12 w-12 text-muted-foreground opacity-50" />
-          <h2 className="mb-2 text-xl font-semibold">{t.command.empty}</h2>
-          <p className="text-muted-foreground">{t.search.empty}</p>
-        </div>
+      <p role="status" className="mb-3 mt-8 text-sm text-muted-foreground">
+        {query.trim()
+          ? t.search.resultsCount(matches.length)
+          : t.projects.title}
+      </p>
+      {matches.length ? (
+        <ul className="divide-y border-y">
+          {matches.map((item) => (
+            <li key={item.to + ":" + (item.doc ?? "")}>
+              <Link
+                {...destination(item, query)}
+                className="group block py-5 focus-visible:outline-primary"
+              >
+                <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
+                  <span className="text-primary">{labels[item.kind]}</span>
+                  {item.kind !== "project" && <span>· {item.label}</span>}
+                </div>
+                <h2 className="flex items-center justify-between gap-4 font-serif text-xl font-semibold group-hover:text-primary">
+                  {item.title}
+                  <ArrowRight
+                    aria-hidden
+                    className="size-4 shrink-0 text-primary"
+                  />
+                </h2>
+                {item.text && (
+                  <p className="mt-1.5 line-clamp-2 break-words text-sm leading-6 text-muted-foreground">
+                    {snippet(item.text, query)}
+                  </p>
+                )}
+              </Link>
+            </li>
+          ))}
+        </ul>
       ) : (
-        <div className="space-y-8">
-          <div className="flex items-center justify-between">
-            <h1 className="text-2xl font-bold tracking-tight">
-              <span className="text-primary">&quot;{query}&quot;</span>
-            </h1>
-            <span className="text-sm text-muted-foreground">
-              {t.search.resultsCount(matchedPosts.length)}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-8 lg:grid-cols-3">
-            {matchedPosts.map((post) => (
-              <PostCard key={post.id} post={post} postType={post.postType} />
-            ))}
-          </div>
+        <div className="py-14 text-center text-muted-foreground">
+          <SearchX aria-hidden className="mx-auto mb-4 size-8" />
+          <p>{t.search.empty}</p>
         </div>
       )}
     </div>

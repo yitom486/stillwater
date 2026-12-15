@@ -69,9 +69,40 @@ bun run dev
 
 本地预览会标明来源。运行 `bun run guides:sync` 可恢复 GitHub 快照。按章节 ID 命名的上手教程直接显示正文，编号参考文档和节选可在导读下方展开。相互引用时使用相对链接，例如 `[下一节](./review.md)`，站内会自动跳到已登记的章节。
 
-CI 和部署工作流在构建前同步。Stillwater 每天北京时间 10:23 和 22:23 检查四个公开仓库。定时任务对比已发布的 `/project-guides.sha256`，只有站内文档变化才构建并发布。读取线上摘要失败会停止本次检查。首次正常部署会生成摘要。无需在源仓库配置 Webhook 或密钥。
+CI 和部署工作流在构建前同步。四个源仓库的通知工作流会在指南或 README 变更时发送 `project-docs-updated` 事件，需在发送端配置 `STILLWATER_DISPATCH_TOKEN`。独立的定时巡检无需跨仓库密钥。它先检查到期文章，再对比 `/project-guides.sha256`，两者均无变化时跳过发布。也可以手动运行 Stillwater 部署工作流。
 
-需要立即刷新时，手动运行 Stillwater 部署工作流即可。原有的 `project-docs-updated` 事件入口仍可使用。
+## 站内搜索与文章关联
+
+搜索页和快捷搜索共用排序逻辑。文章检索标题、专栏、摘要、标签和元数据。指南索引只从已登记的导读和同步后的可见文字生成，命中折叠内容时会展开对应章节。修改导读或同步文档后重新运行 `bun run content:build` 更新索引。
+
+文章的 `meta_keywords` 或 `tags` 包含完整项目标识时，文章和项目页会互相链接。标识忽略英文大小写，可用英文或中文逗号分隔关键词。例如 `meta_keywords: 生命周期, Montree, AutumnFlow`。只有已发布的文章才参与匹配。
+
+## 本地维护 AI 摘要
+
+日常发布只读已生成的摘要。构建时会核对原文、标题、引言和提示词版本，优先使用 `src/local-ai-summaries.json`，其次读取已有的云端缓存。两者都过期时，文章照常发布，自动隐藏摘要入口。单篇文章可用 `ai_summary: false` 关闭摘要。
+
+### 让项目里的 AI 助手写好再导入
+
+让助手阅读原文，生成 JSON 文件，包含 `model` 和 `locales`。后者必须提供 `zh`、`en`、`ja`、`ko` 四份 Markdown。行内数学用 `$...$`，独立公式用 `$$...$$`，JSON 字符串中的反斜杠需要转义。导入会绑定文章版本并检查公式，全程无需模型接口。
+
+```bash
+bun run ai:summaries --import --slug=rolling-triangle-to-circle < note.json
+bun run dev
+```
+
+### 使用本机推理服务
+
+在 `.env.local` 填写已安装的 `AI_SUMMARY_LOCAL_MODEL`。本机服务需要支持 OpenAI 兼容的 Chat Completions 和 JSON 输出。默认地址为 `http://127.0.0.1:11434/v1`，可用 `AI_SUMMARY_LOCAL_BASE_URL` 改为其他回环地址。需要鉴权时单独设置 `AI_SUMMARY_LOCAL_API_KEY`。
+
+```bash
+bun run ai:summaries --slug=rolling-triangle-to-circle --force
+```
+
+去掉 `--force` 可以复用本地摘要。省略 `--slug` 时批量处理已发布文章。两种写法都需要核对预览，并将 `src/local-ai-summaries.json` 随站点提交。助手导入不代表模型在本机运行。
+
+### 手动使用云端备用模型
+
+在 GitHub Actions 手动运行 Deploy Stillwater，勾选 `ai_summary_cloud`，可用 `ai_summary_slug` 限定文章。云端生成只补充缺少有效本地摘要的文章，即使启用强制刷新也保留有效的本地版本。推送、定时任务和内容仓库通知均不会调用云端模型。
 
 ## 首次上线 Cloudflare
 
