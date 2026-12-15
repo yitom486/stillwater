@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
-import { localProvider, selectSummary, summaryInput, validateLocales } from "./generate-ai-summaries";
+import { parse } from "yaml";
+import { localProvider, readArticleNote, selectSummary, sourceDigest, summaryInput, summaryPath, validateLocales } from "./generate-ai-summaries";
 
 const locales = {
   zh: "旋转后地面标记前进一条边，位置记为 $X_n$。",
@@ -34,7 +35,25 @@ test("current local edits win, outdated or incomplete summaries stay hidden", ()
   assert.throws(() => validateLocales({ ...locales, ko: "" }, input.promptVersion), /ko/);
 });
 
-test("local runner saves four languages and never falls through to cloud generation", async (t) => {
+test("a note follows its article, preserves the byline, and goes stale when the source changes", (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), "stillwater-byline-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const filePath = path.join(dir, "带.标点的标题.mdx");
+  const sidecar = path.join(dir, "带.标点的标题.summary.yaml");
+  for (const ext of ["md", "mdx", "html"]) {
+    assert.equal(summaryPath(path.join(dir, "带.标点的标题." + ext)), sidecar);
+  }
+  const source = { filePath, sourceSha256: sourceDigest("a\nb"), ...summaryInput("ideas", filePath, {}, "a\nb") };
+  assert.equal(readArticleNote(source), null);
+  const note = { author: "ChatGPT", sourceSha256: sourceDigest("a\r\nb"), locales };
+  writeFileSync(sidecar, JSON.stringify(note));
+  assert.equal(readArticleNote(source)?.model, "ChatGPT");
+  assert.equal(readArticleNote({ ...source, sourceSha256: sourceDigest("edited") }), null);
+  writeFileSync(sidecar, JSON.stringify({ ...note, author: "" }));
+  assert.throws(() => readArticleNote(source), /Missing author/);
+});
+
+test("local runner saves four languages beside the source and never falls through to cloud generation", async (t) => {
   const cwd = mkdtempSync(path.join(tmpdir(), "stillwater-summary-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   mkdirSync(path.join(cwd, "src"));
@@ -64,6 +83,7 @@ test("local runner saves four languages and never falls through to cloud generat
   await run();
   await run("--cloud", "--force");
   assert.deepEqual(requests, ["/v1/chat/completions||test-model"]);
-  const saved = JSON.parse(readFileSync(path.join(cwd, "src/local-ai-summaries.json"), "utf8"));
-  assert.deepEqual(saved.sample.locales, locales);
+  const saved = parse(readFileSync(path.join(dir, "sample.summary.yaml"), "utf8"));
+  assert.equal(saved.author, "test-model");
+  assert.deepEqual(saved.locales, locales);
 });

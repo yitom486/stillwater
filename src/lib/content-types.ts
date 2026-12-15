@@ -20,7 +20,7 @@ export interface PostAiSummary {
   provider: string;
   model: string;
   reasoningEffort?: string;
-  generatedAt: string;
+  generatedAt?: string;
   locales: Record<SummaryLocale, string>;
 }
 

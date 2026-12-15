@@ -1,5 +1,5 @@
 import { guideIndex } from "./guide-index";
-import { CLOUD_NOTES, LOCAL_NOTES, loadNotes, selectSummary, summaryInput } from "./generate-ai-summaries";
+import { CLOUD_NOTES, loadNotes, readArticleNote, selectSummary, sourceDigest, summaryInput, summaryPath } from "./generate-ai-summaries";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -58,7 +58,6 @@ const generatedBodyDir = path.join(generatedDir, "bodies");
 const generatedMdxDir = path.join(generatedDir, "mdx");
 const publicMediaDir = path.resolve("public/content-media");
 const publicHtmlDir = path.resolve("public/content-html");
-const localNotes = loadNotes(LOCAL_NOTES);
 const cloudNotes = loadNotes(CLOUD_NOTES);
 
 const articleExtensions = docsMarkdownExtensions();
@@ -531,6 +530,7 @@ async function buildContent() {
     categoryDir: string;
     fileName: string;
     isIndex: boolean;
+    sourceSha256: string;
     meta: Record<string, unknown>;
     body: string;
   }> = [];
@@ -617,6 +617,7 @@ async function buildContent() {
       categoryDir,
       fileName,
       isIndex,
+      sourceSha256: sourceDigest(rawText),
       meta: { ...meta, slug: effectiveSlug },
       body: parsed.body,
     });
@@ -821,14 +822,18 @@ async function buildContent() {
     })();
     const publishedAt = dates.get(entry.rel) ?? gitDates.createdAt;
     const excerpt = extractExcerpt(rewrittenMarkdown, entry.meta.excerpt ?? entry.meta.summary ?? entry.meta.description);
+    const filePath = path.join(contentRoot, entry.rel);
+    let aiSummary: PostBody["aiSummary"] = null;
+    if (entry.meta.ai_summary !== false && entry.meta.aiSummary !== false &&
+        (existsSync(summaryPath(filePath)) || cloudNotes[slug])) {
+      const input = summaryInput(entry.postType, filePath, entry.meta, entry.body);
+      aiSummary = readArticleNote({ filePath, sourceSha256: entry.sourceSha256, ...input })
+        ?? selectSummary(input, cloudNotes[slug]);
+    }
     const body: PostBody = {
       rawContent: rewrittenMarkdown,
       headings,
-      aiSummary: entry.meta.ai_summary === false || entry.meta.aiSummary === false ||
-        (!localNotes[slug] && !cloudNotes[slug]) ? null : selectSummary(
-          summaryInput(entry.postType, entry.fileName, entry.meta, entry.body),
-          localNotes[slug], cloudNotes[slug],
-        ),
+      aiSummary,
     };
     writeFileSync(path.join(generatedBodyDir, `${slug}.json`), JSON.stringify(body), "utf8");
 

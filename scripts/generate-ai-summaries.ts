@@ -6,6 +6,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { parseMarkdown } from "@tanstack/markdown";
 import katex from "katex";
 import { parse, type DefaultTreeAdapterTypes } from "parse5";
@@ -27,7 +28,6 @@ const IGNORED_DOCS = new Set([
 ]);
 const SUMMARY_LOCALES: SummaryLocale[] = ["zh", "en", "ja", "ko"];
 export const CLOUD_NOTES = path.resolve("src/ai-summaries.json");
-export const LOCAL_NOTES = path.resolve("src/local-ai-summaries.json");
 const PROMPT_VERSION = "v4-objective-brief";
 const MATH_PROMPT_VERSION = "v5-math";
 
@@ -221,6 +221,43 @@ export function loadNotes(file: string): Record<string, PostAiSummary> {
   return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
 }
 
+export function summaryPath(file: string) {
+  return file.slice(0, -path.extname(file).length) + ".summary.yaml";
+}
+
+export function sourceDigest(source: string) {
+  return createHash("sha256").update(source.replaceAll("\r\n", "\n")).digest("hex");
+}
+
+type NoteSource = { filePath: string; sourceSha256: string; promptVersion: string; contentHash: string };
+
+export function readArticleNote(source: NoteSource): PostAiSummary | null {
+  const file = summaryPath(source.filePath);
+  if (!existsSync(file)) return null;
+  try {
+    const note = parseYaml(readFileSync(file, "utf8"), { maxAliasCount: 0 });
+    if (typeof note?.author !== "string" || !note.author.trim()) throw new Error("Missing author");
+    if (note.sourceSha256 !== source.sourceSha256) {
+      console.warn("[stillwater:ai] Review outdated summary: " + file);
+      return null;
+    }
+    return {
+      provider: "editorial",
+      model: note.author.trim(),
+      contentHash: source.contentHash,
+      promptVersion: source.promptVersion,
+      locales: validateLocales(note.locales, source.promptVersion),
+    };
+  } catch (error) {
+    throw new Error(file + ": " + (error as Error).message, { cause: error });
+  }
+}
+
+function writeArticleNote(source: NoteSource, author: string, locales: PostAiSummary["locales"]) {
+  const note = { author, sourceSha256: source.sourceSha256, locales };
+  writeFileSync(summaryPath(source.filePath), stringifyYaml(note, { lineWidth: 0 }), "utf8");
+}
+
 export function summaryInput(postType: PostType, file: string, meta: Record<string, unknown>, body: string) {
   const title = typeof meta.title === "string" && meta.title.trim()
     ? meta.title.trim() : path.basename(file, path.extname(file));
@@ -399,21 +436,17 @@ async function main() {
   const maxPerRun = limitRaw ? Math.max(1, Number.parseInt(limitRaw, 10)) : 50;
 
   if (importing && (!slugArg || cloud)) throw new Error("--import requires --slug and cannot use --cloud");
-  const cachePath = cloud ? CLOUD_NOTES : LOCAL_NOTES;
-  const localNotes = loadNotes(LOCAL_NOTES);
-  const cache = cloud ? loadNotes(CLOUD_NOTES) : localNotes;
+  const cache = cloud ? loadNotes(CLOUD_NOTES) : {};
   const contentRoot = resolveContentRoot();
 
   const now = Date.now();
   const activeSlugs = new Set<string>();
-  const candidates: Array<{
+  const candidates: Array<NoteSource & {
     postType: PostType;
     slug: string;
     title: string;
     excerpt: string;
     plainBody: string;
-    contentHash: string;
-    promptVersion: string;
   }> = [];
 
   for (const postType of ["articles", "ideas"] as const) {
@@ -436,9 +469,10 @@ async function main() {
       if (input.plainBody.length < 160) continue;
 
       activeSlugs.add(slug);
-      if (cloud && selectSummary(input, localNotes[slug])) continue;
-      if (!force && selectSummary(input, cache[slug])) continue;
-      candidates.push({ postType, slug, ...input });
+      const post = { postType, slug, filePath, sourceSha256: sourceDigest(rawText), ...input };
+      if ((cloud || !force) && readArticleNote(post)) continue;
+      if (cloud && !force && selectSummary(input, cache[slug])) continue;
+      candidates.push(post);
     }
   }
 
@@ -459,7 +493,7 @@ async function main() {
       sorted[key] = cache[key]!;
     }
     writeFileSync(
-      cachePath,
+      CLOUD_NOTES,
       `${JSON.stringify(sorted, null, 2)}\n`,
       "utf-8",
     );
@@ -473,7 +507,7 @@ async function main() {
       );
     } else {
       console.log(
-        `[stillwater:ai] All matched posts have up-to-date reader notes (${Object.keys(cache).length} cached).`,
+        "[stillwater:ai] All matched posts have up-to-date reader notes.",
       );
     }
     return;
@@ -483,12 +517,7 @@ async function main() {
     const post = candidates[0]!;
     const data = JSON.parse(readFileSync(0, "utf8"));
     if (typeof data.model !== "string" || !data.model.trim()) throw new Error("A model name is required");
-    cache[post.slug] = {
-      provider: "assistant", model: data.model.trim(), generatedAt: new Date().toISOString(),
-      contentHash: post.contentHash, promptVersion: post.promptVersion,
-      locales: validateLocales(data.locales, post.promptVersion),
-    };
-    persistCache();
+    writeArticleNote(post, data.model.trim(), validateLocales(data.locales, post.promptVersion));
     console.log("[stillwater:ai] Imported " + post.slug);
     return;
   }
@@ -535,7 +564,9 @@ async function main() {
               reasoningEffort: plan.reasoningEffort,
               timeoutMs: plan.timeoutMs,
             });
-            cache[post.slug] = {
+            if (!cloud) {
+              writeArticleNote(post, config.model, locales);
+            } else cache[post.slug] = {
               contentHash: post.contentHash,
               promptVersion: post.promptVersion,
               provider: config.provider,
@@ -577,9 +608,9 @@ async function main() {
   );
 
   if (updated > 0 || pruned > 0) {
-    persistCache();
+    if (cloud) persistCache();
     console.log(
-      `[stillwater:ai] Saved ${updated} updated${pruned > 0 ? `, pruned ${pruned} stale` : ""} reader note(s) to ${path.basename(cachePath)} (${Object.keys(cache).length} active)`,
+      `[stillwater:ai] Saved ${updated} reader note(s) to ${cloud ? CLOUD_NOTES : "adjacent .summary.yaml files"}.`,
     );
   }
   if (updated < batch.length) process.exitCode = 1;
