@@ -35,7 +35,7 @@ export const Route = createRootRoute({
       { property: "og:image", content: new URL(siteConfig.ogImage, siteConfig.url).href },
     ],
     links: [
-      { rel: "icon", type: "image/svg+xml", href: "/icon.svg" },
+      { rel: "icon", type: "image/svg+xml", href: "/icon.svg?v=2" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
