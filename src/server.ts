@@ -11,7 +11,7 @@ import { rawPostRoutes } from "./server/routes/raw-posts";
 import type { WorkerEnv } from "./server/types";
 
 const HTML_CACHE_CONTROL =
-  "public, max-age=0, s-maxage=300, stale-while-revalidate=86400";
+  "public, max-age=0, must-revalidate, s-maxage=300, stale-while-revalidate=86400";
 
 function getDefaultCache(): Cache | null {
   try {
@@ -67,6 +67,7 @@ app.all("*", async (c) => {
     const cached = await edgeCache.match(cacheKey);
     if (cached) {
       const headers = new Headers(cached.headers);
+      headers.set("cache-control", HTML_CACHE_CONTROL);
       headers.set("vary", "Accept");
       headers.set("x-sw-cache", "HIT");
       return new Response(c.req.method === "HEAD" ? null : cached.body, {
