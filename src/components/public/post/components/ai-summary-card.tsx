@@ -127,9 +127,9 @@ export function AiSummaryCard({
 
       {open && (
         <div className="space-y-4 border-t border-border/55 px-4 pb-5 pt-4 sm:px-6 sm:pb-6">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[11px] text-muted-foreground/80">
-              {t.post.aiSummaryGeneratedBy(modelLabel)}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="min-w-0 wrap-anywhere text-xs text-muted-foreground" title={modelLabel}>
+              {t.post.aiSummaryGeneratedBy(summary.author ?? modelLabel)}
             </span>
             <div
               role="group"

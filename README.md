@@ -85,7 +85,7 @@ CI 和部署工作流在构建前同步。四个源仓库的通知工作流会�
 
 ### 可选的 JSON 导入
 
-让助手阅读原文，生成 JSON 文件，包含 `model` 和 `locales`。后者必须提供 `zh`、`en`、`ja`、`ko` 四份 Markdown。行内数学用 `$...$`，独立公式用 `$$...$$`，JSON 字符串中的反斜杠需要转义。导入会绑定文章版本并检查公式，全程无需模型接口。
+让助手阅读原文，生成 JSON 文件，包含 `model` 和 `locales`。`model` 记录本次写摘要的实际模型身份，默认也是摘要署名。用户指定笔名时可另填 `author`。接口生成时优先使用响应中的模型名，缺失时用请求指定的模型名。不要复制其他助手的署名。`locales` 必须提供 `zh`、`en`、`ja`、`ko` 四份 Markdown。行内数学用 `$...$`，独立公式用 `$$...$$`，JSON 字符串中的反斜杠需要转义。导入会绑定文章版本并检查公式，全程无需模型接口。
 
 ```bash
 bun run ai:summaries --import --slug=rolling-triangle-to-circle < note.json

@@ -48,6 +48,9 @@ test("a note follows its article, preserves the byline, and goes stale when the 
   const note = { author: "ChatGPT", sourceSha256: sourceDigest("a\r\nb"), locales };
   writeFileSync(sidecar, JSON.stringify(note));
   assert.equal(readArticleNote(source)?.model, "ChatGPT");
+  writeFileSync(sidecar, JSON.stringify({ ...note, author: "Pen name", model: "model-id" }));
+  assert.equal(readArticleNote(source)?.author, "Pen name");
+  assert.equal(readArticleNote(source)?.model, "model-id");
   assert.equal(readArticleNote({ ...source, sourceSha256: sourceDigest("edited") }), null);
   writeFileSync(sidecar, JSON.stringify({ ...note, author: "" }));
   assert.throws(() => readArticleNote(source), /Missing author/);
@@ -66,7 +69,7 @@ test("local runner saves four languages beside the source and never falls throug
     let data = "";
     for await (const part of req) data += part;
     requests.push([req.url, req.headers.authorization, JSON.parse(data).model].join("|"));
-    res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(locales) } }] }));
+    res.end(JSON.stringify({ model: "served-model", choices: [{ message: { content: JSON.stringify(locales) } }] }));
   });
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
   t.after(() => { server.close(); });
@@ -84,6 +87,7 @@ test("local runner saves four languages beside the source and never falls throug
   await run("--cloud", "--force");
   assert.deepEqual(requests, ["/v1/chat/completions||test-model"]);
   const saved = parse(readFileSync(path.join(dir, "sample.summary.yaml"), "utf8"));
-  assert.equal(saved.author, "test-model");
+  assert.equal(saved.author, "served-model");
+  assert.equal(saved.model, "served-model");
   assert.deepEqual(saved.locales, locales);
 });

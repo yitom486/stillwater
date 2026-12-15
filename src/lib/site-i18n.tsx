@@ -98,7 +98,7 @@ export interface SiteDictionary {
     aiSummarySubtitle: string;
     aiSummaryExpand: string;
     aiSummaryCollapse: string;
-    aiSummaryGeneratedBy: (model: string) => string;
+    aiSummaryGeneratedBy: (author: string) => string;
   };
   htmlPost: {
     missingArtifact: string;
@@ -264,10 +264,10 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       likeAria: "点赞文章",
       likedToast: "感谢喜欢",
       aiSummaryTitle: "AI 摘要",
-      aiSummarySubtitle: "核心概念与论述脉络的客观梳理",
+      aiSummarySubtitle: "主要观点、例子与思路",
       aiSummaryExpand: "展开",
       aiSummaryCollapse: "收起",
-      aiSummaryGeneratedBy: (model) => `${model}`,
+      aiSummaryGeneratedBy: (author) => `摘要署名 · ${author}`,
     },
     htmlPost: {
       missingArtifact: "未找到该 HTML 文档的构建产物。",
@@ -439,11 +439,10 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       likeAria: "Like this post",
       likedToast: "Thanks for reading",
       aiSummaryTitle: "AI Brief",
-      aiSummarySubtitle:
-        "Objective overview of core concepts & open boundaries",
+      aiSummarySubtitle: "Key ideas, examples and reasoning",
       aiSummaryExpand: "Read",
       aiSummaryCollapse: "Collapse",
-      aiSummaryGeneratedBy: (model) => `${model}`,
+      aiSummaryGeneratedBy: (author) => `Summary by ${author}`,
     },
     htmlPost: {
       missingArtifact: "Built HTML artifact was not found.",
@@ -618,10 +617,10 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       likeAria: "この記事にいいね",
       likedToast: "お読みいただきありがとうございます",
       aiSummaryTitle: "AI 要約",
-      aiSummarySubtitle: "核心となる概念と論点の客観的な整理",
+      aiSummarySubtitle: "主な論点と具体例、考え方",
       aiSummaryExpand: "開く",
       aiSummaryCollapse: "閉じる",
-      aiSummaryGeneratedBy: (model) => `${model}`,
+      aiSummaryGeneratedBy: (author) => `要約 · ${author}`,
     },
     htmlPost: {
       missingArtifact: "HTML ビルド成果物が見つかりませんでした。",
@@ -794,10 +793,10 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       likeAria: "이 글 좋아요",
       likedToast: "읽어주셔서 감사합니다",
       aiSummaryTitle: "AI 요약",
-      aiSummarySubtitle: "핵심 개념과 논점의 객관적 정리",
+      aiSummarySubtitle: "주요 관점과 사례, 그 근거",
       aiSummaryExpand: "열기",
       aiSummaryCollapse: "접기",
-      aiSummaryGeneratedBy: (model) => `${model}`,
+      aiSummaryGeneratedBy: (author) => `요약 작성 · ${author}`,
     },
     htmlPost: {
       missingArtifact: "HTML 빌드 결과물을 찾을 수 없습니다.",

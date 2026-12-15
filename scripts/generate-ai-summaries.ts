@@ -237,13 +237,17 @@ export function readArticleNote(source: NoteSource): PostAiSummary | null {
   try {
     const note = parseYaml(readFileSync(file, "utf8"), { maxAliasCount: 0 });
     if (typeof note?.author !== "string" || !note.author.trim()) throw new Error("Missing author");
+    if (note.model !== undefined && (typeof note.model !== "string" || !note.model.trim())) {
+      throw new Error("Invalid summary model");
+    }
     if (note.sourceSha256 !== source.sourceSha256) {
       console.warn("[stillwater:ai] Review outdated summary: " + file);
       return null;
     }
     return {
       provider: "editorial",
-      model: note.author.trim(),
+      author: note.author.trim(),
+      model: (note.model ?? note.author).trim(),
       contentHash: source.contentHash,
       promptVersion: source.promptVersion,
       locales: validateLocales(note.locales, source.promptVersion),
@@ -253,8 +257,9 @@ export function readArticleNote(source: NoteSource): PostAiSummary | null {
   }
 }
 
-function writeArticleNote(source: NoteSource, author: string, locales: PostAiSummary["locales"]) {
-  const note = { author, sourceSha256: source.sourceSha256, locales };
+function writeArticleNote(source: NoteSource, model: string, locales: PostAiSummary["locales"], author = model) {
+  if (typeof author !== "string" || !author.trim()) throw new Error("Invalid summary author");
+  const note = { author: author.trim(), model, sourceSha256: source.sourceSha256, locales };
   writeFileSync(summaryPath(source.filePath), stringifyYaml(note, { lineWidth: 0 }), "utf8");
 }
 
@@ -327,16 +332,16 @@ async function generateFourLanguageNotes(
     reasoningEffort?: string;
     timeoutMs: number;
   },
-): Promise<Record<SummaryLocale, string>> {
+): Promise<Pick<PostAiSummary, "model" | "locales">> {
   const systemPrompt = [
     '请客观梳理下面这篇文章，分别用中文（zh）、英文（en）、日文（ja）、韩文（ko）输出，放入 JSON 对象 {"zh": "...", "en": "...", "ja": "...", "ko": "..."}（每个值为自由格式的 Markdown）。',
     "",
     "要求：",
     "1. 客观陈述：准确提炼核心问题、主线逻辑与关键结论；忠于原文，不拔高、不替原文补立场。",
-    "2. 自由发挥：结构、节奏与篇幅随文章本身的气质自然组织（可用连贯短段、小标题、列表或简短对照，不必机械套模板，也不要把所有文章都写成干瘪的要点清单）；若顺着脉络能自然带出隐含前提、适用边界或有价值的延伸视角，可客观补一两句，没有则不必硬凑。",
-    "3. 严禁拍马屁与套话（负面词清单）：禁止吹捧、抒情、鸡汤、导购腔及第一人称感想。禁止出现或变相使用以下词汇与句式：",
+    "2. 摘要应独立讲清主要观点、理由、例子和取舍，长文按内容用小标题分节，避免只写两段导语。第一人称随笔延续原文的我，保留原有的疑问和语气。技术文章直接交代机制、做法和适用条件。",
+    "3. 禁止添加模型自己的经历、感想、吹捧、鸡汤和导购腔。避免以下套话：",
     "   - 夸赞/情绪词：“深刻”“犀利”“一针见血”“通透”“发人深省”“醍醐灌顶”“戳中”“金句”“挺诚实”“精彩”“难得”“干货满满”“值得反复阅读”“强烈推荐”“适合……阅读”",
-    "   - 元话语套话：“本文探讨了”“这篇文章”“作者指出”“文章认为”“读完”“我认为”",
+    "   - 元话语套话：“本文探讨了”“这篇文章”“作者指出”“文章认为”“读完”",
     "   请直接陈述问题、机制与观点本身。",
     "4. 四语自然表达：中、英、日、韩各自用流畅、克制的母语书面语独立完成，四语均遵守上述反吹捧与去套话约束。",
     ...(post.promptVersion === MATH_PROMPT_VERSION ? [
@@ -393,6 +398,7 @@ async function generateFourLanguageNotes(
   }
 
   const data = (await response.json()) as {
+    model?: string;
     choices?: Array<{ message?: { content?: string } }>;
   };
   const content = data.choices?.[0]?.message?.content;
@@ -405,7 +411,10 @@ async function generateFourLanguageNotes(
     throw new Error("Could not parse JSON object from model response");
   }
 
-  return validateLocales(parsed, post.promptVersion);
+  return {
+    model: typeof data.model === "string" && data.model.trim() ? data.model.trim() : config.model,
+    locales: validateLocales(parsed, post.promptVersion),
+  };
 }
 
 export function validateLocales(parsed: Record<string, unknown>, promptVersion: string) {
@@ -517,7 +526,7 @@ async function main() {
     const post = candidates[0]!;
     const data = JSON.parse(readFileSync(0, "utf8"));
     if (typeof data.model !== "string" || !data.model.trim()) throw new Error("A model name is required");
-    writeArticleNote(post, data.model.trim(), validateLocales(data.locales, post.promptVersion));
+    writeArticleNote(post, data.model.trim(), validateLocales(data.locales, post.promptVersion), data.author);
     console.log("[stillwater:ai] Imported " + post.slug);
     return;
   }
@@ -559,18 +568,18 @@ async function main() {
           const attempt = idx + 1;
           const plan = attemptPlans[idx]!;
           try {
-            const locales = await generateFourLanguageNotes(config, post, {
+            const { locales, model } = await generateFourLanguageNotes(config, post, {
               attempt,
               reasoningEffort: plan.reasoningEffort,
               timeoutMs: plan.timeoutMs,
             });
             if (!cloud) {
-              writeArticleNote(post, config.model, locales);
+              writeArticleNote(post, model, locales);
             } else cache[post.slug] = {
               contentHash: post.contentHash,
               promptVersion: post.promptVersion,
               provider: config.provider,
-              model: config.model,
+              model,
               ...(plan.reasoningEffort
                 ? { reasoningEffort: plan.reasoningEffort }
                 : {}),

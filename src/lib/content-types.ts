@@ -15,6 +15,7 @@ export type PostSortOrder =
 export type SummaryLocale = "zh" | "en" | "ja" | "ko";
 
 export interface PostAiSummary {
+  author?: string;
   contentHash: string;
   promptVersion?: string;
   provider: string;
