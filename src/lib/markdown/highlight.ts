@@ -55,12 +55,33 @@ const highlighter = createHighlighter({
   ],
 });
 
+const rawHighlightMarkdownCode =
+  createTanStackMarkdownHighlighter(highlighter);
+
+const HIGHLIGHT_CACHE_MAX = 256;
+const highlightCache = new Map<string, string>();
+
 /**
  * 返回 code 标签内部的 token HTML，不包含 pre/code 容器。
  * TanStack Markdown 自己的 React 渲染器负责外层容器。
+ * 使用有界 LRU 缓存避免同一 Worker isolate 内对长技术文章重复分词高亮。
  */
-export const highlightMarkdownCode =
-  createTanStackMarkdownHighlighter(highlighter);
+export function highlightMarkdownCode(code: string, language?: string): string {
+  const key = `${language ?? ""}\0${code}`;
+  const hit = highlightCache.get(key);
+  if (hit !== undefined) {
+    highlightCache.delete(key);
+    highlightCache.set(key, hit);
+    return hit;
+  }
+  const rendered = rawHighlightMarkdownCode(code, language);
+  highlightCache.set(key, rendered);
+  if (highlightCache.size > HIGHLIGHT_CACHE_MAX) {
+    const oldest = highlightCache.keys().next().value;
+    if (oldest !== undefined) highlightCache.delete(oldest);
+  }
+  return rendered;
+}
 
 export function normalizeCodeLanguage(language?: string): string {
   return highlighter.normalizeLanguage(language);

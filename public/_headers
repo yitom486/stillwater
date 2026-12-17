@@ -10,6 +10,9 @@
 /icon*.svg
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
+/robots.txt
+  Cache-Control: public, max-age=3600, s-maxage=86400
+
 /next-publication.txt
   Cache-Control: public, max-age=0, must-revalidate
 

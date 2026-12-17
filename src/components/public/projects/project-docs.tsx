@@ -10,7 +10,7 @@ import { docsMarkdownExtensions } from "@tanstack/markdown/extensions/docs";
 import { parseMarkdown } from "@tanstack/markdown/parser";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import { useSiteLocale } from "@/lib/site-i18n";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Product } from "@/config/products";
 import { TanStackMarkdownRenderer } from "@/components/public/post/content/renderers/tanstack-markdown-renderer";
 import { getArticleClassName } from "@/components/public/post/content/post-content-styles";
@@ -40,6 +40,10 @@ export function ProjectDocs({
   expanded?: boolean;
 }) {
   const { t, locale } = useSiteLocale();
+  const [sourceOpened, setSourceOpened] = useState(expanded);
+  useEffect(() => {
+    setSourceOpened(expanded);
+  }, [product.slug, chapter.id, expanded]);
   const document = useMemo(
     () =>
       source?.tutorial
@@ -151,20 +155,25 @@ export function ProjectDocs({
               key={product.slug + chapter.id + expanded}
               id="reference"
               defaultValue={expanded ? ["source"] : []}
+              onValueChange={(values) => {
+                if (values.includes("source")) setSourceOpened(true);
+              }}
               className="mt-7 scroll-mt-24 border-y"
             >
               <AccordionItem value="source">
                 <AccordionTrigger className="py-4 text-primary">
                   {source.excerpt ? t.projects.excerpt : t.projects.chapter}
                 </AccordionTrigger>
-                <AccordionContent lang="zh-CN" keepMounted className="pb-5">
-                  <TanStackMarkdownRenderer
-                    document={source.document}
-                    allowHtml={false}
-                    articleClassName={getArticleClassName(
-                      "sm:prose-base prose-h1:text-xl prose-h2:text-lg prose-h2:mt-8",
-                    )}
-                  />
+                <AccordionContent lang="zh-CN" className="pb-5">
+                  {sourceOpened && (
+                    <TanStackMarkdownRenderer
+                      document={source.document}
+                      allowHtml={false}
+                      articleClassName={getArticleClassName(
+                        "sm:prose-base prose-h1:text-xl prose-h2:text-lg prose-h2:mt-8",
+                      )}
+                    />
+                  )}
                 </AccordionContent>
               </AccordionItem>
             </Accordion>

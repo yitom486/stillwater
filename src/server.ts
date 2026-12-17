@@ -11,7 +11,16 @@ import { rawPostRoutes } from "./server/routes/raw-posts";
 import type { WorkerEnv } from "./server/types";
 
 const HTML_CACHE_CONTROL =
-  "public, max-age=0, must-revalidate, s-maxage=300, stale-while-revalidate=86400";
+  "public, max-age=0, must-revalidate, s-maxage=3600, stale-while-revalidate=86400";
+
+const BLOCKED_SCANNER_RE =
+  /^\/(?:\.env(?:[./_-].*)?|\.environment|\.git(?:\/.*|-credentials)?|\.vscode(?:\/.*)?|\.config(?:\/.*)?|\.travis\.yml|wp-(?:admin|login|content|includes)(?:\/.*)?|xmlrpc\.php|aws(?:_credentials\.php|\.env)|env(?:-config|\.production)\.js|config\.staging\.js|htdocs\.zip|backup\.tar\.gz)|(?:\.(?:php|asp|aspx|jsp))$/i;
+
+const TRACKING_PARAMS = new Set(["fbclid", "gclid", "mc_cid", "mc_eid", "ref"]);
+
+function isBlockedScannerPath(pathname: string): boolean {
+  return BLOCKED_SCANNER_RE.test(pathname);
+}
 
 function getDefaultCache(): Cache | null {
   try {
@@ -30,7 +39,22 @@ function isCacheableHtmlRequest(request: Request, url: URL): boolean {
 }
 
 function buildEdgeCacheKey(url: URL): Request {
-  const cacheUrl = new URL(url.toString());
+  const cacheUrl = new URL(url.origin + url.pathname);
+  // 仅 /search 与 /projects/* 的 HTML 依赖查询参数；其他页面忽略随机/追踪参数防止缓存碎片化。
+  if (url.pathname === "/search" || url.pathname.startsWith("/projects/")) {
+    const entries: Array<[string, string]> = [];
+    for (const [key, value] of url.searchParams.entries()) {
+      const lower = key.toLowerCase();
+      if (lower.startsWith("utm_") || TRACKING_PARAMS.has(lower)) continue;
+      entries.push([key, value]);
+    }
+    entries.sort(([aKey, aVal], [bKey, bVal]) =>
+      aKey === bKey ? aVal.localeCompare(bVal) : aKey.localeCompare(bKey),
+    );
+    for (const [key, value] of entries) {
+      cacheUrl.searchParams.append(key, value);
+    }
+  }
   cacheUrl.searchParams.set("__swv", CONTENT_VERSION);
   return new Request(cacheUrl.toString(), { method: "GET" });
 }
@@ -59,6 +83,15 @@ app.route("/", rawPostRoutes);
 // Fall through to TanStack Start SSR for all HTML pages and server functions.
 app.all("*", async (c) => {
   const url = new URL(c.req.url);
+  if (isBlockedScannerPath(url.pathname)) {
+    return new Response("Not Found", {
+      status: 404,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "public, max-age=3600",
+      },
+    });
+  }
   const cacheable = isCacheableHtmlRequest(c.req.raw, url);
   const edgeCache = cacheable ? getDefaultCache() : null;
   const cacheKey = edgeCache ? buildEdgeCacheKey(url) : null;
