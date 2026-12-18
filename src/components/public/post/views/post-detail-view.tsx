@@ -287,6 +287,8 @@ export function PostDetailView({ post }: PostDetailViewProps) {
         postType={postType}
         currentSlug={currentSlug}
         categoryName={category.name}
+        markdown={post.rawContent}
+        readerHref={readerHref}
       />
     </div>
   );

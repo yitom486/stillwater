@@ -1,7 +1,8 @@
 "use client";
 
-import { ArrowUp, BookOpen, List } from "lucide-react";
+import { ArrowUp, BookOpen, Copy, List } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import Link from "@/components/compat/app-link";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,6 +31,10 @@ interface MobileReadingDockProps {
   onBackToTop?: () => void;
   /** Show on all screen sizes (e.g. fullpage HTML mode without desktop sidebars). */
   alwaysVisible?: boolean;
+  /** Optional raw markdown for quick mobile copy action. */
+  markdown?: string;
+  /** Optional clean reader mode URL for mobile quick open. */
+  readerHref?: string;
 }
 
 const RING_RADIUS = 20;
@@ -44,6 +49,8 @@ export function MobileReadingDock({
   onSelectHeading,
   onBackToTop,
   alwaysVisible = false,
+  markdown,
+  readerHref,
 }: MobileReadingDockProps) {
   const { t } = useSiteLocale();
   const [open, setOpen] = useState(false);
@@ -57,6 +64,7 @@ export function MobileReadingDock({
 
   const hasOutline = outlineItems.length >= 2;
   const hasSeries = seriesPosts.length >= 2;
+  const hasQuickActions = Boolean(markdown || readerHref);
   const [tab, setTab] = useState<"outline" | "series">(
     hasOutline ? "outline" : "series",
   );
@@ -108,9 +116,20 @@ export function MobileReadingDock({
     return () => observer.disconnect();
   }, [hasOutline, outlineItems, onSelectHeading]);
 
-  if (!hasOutline && !hasSeries) return null;
+  if (!hasOutline && !hasSeries && !hasQuickActions) return null;
 
   const dashOffset = RING_CIRCUMFERENCE * (1 - progress);
+
+  const handleCopyMarkdown = async () => {
+    if (!markdown) return;
+    try {
+      await navigator.clipboard.writeText(markdown);
+      toast.success(t.ideas.copied);
+      setOpen(false);
+    } catch {
+      toast.error("Copy failed");
+    }
+  };
 
   const handleHeadingClick = (id: string) => {
     setActiveId(id);
@@ -256,64 +275,101 @@ export function MobileReadingDock({
             </Button>
           </SheetHeader>
 
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-3">
-            {tab === "outline" && hasOutline ? (
-              <ul className="space-y-0.5">
-                {outlineItems.map((item) => {
-                  const isActive = activeId === item.id;
-                  const depth = Math.max(0, item.level - 2);
-                  return (
-                    <li key={item.id}>
-                      <button
-                        type="button"
-                        onClick={() => handleHeadingClick(item.id)}
-                        style={{ paddingLeft: `${12 + depth * 14}px` }}
-                        className={cn(
-                          "w-full cursor-pointer border-l py-2 pr-2 text-left text-sm leading-5 transition-colors",
-                          isActive
-                            ? "border-primary font-medium text-foreground"
-                            : "border-border/60 text-muted-foreground hover:border-border hover:text-foreground",
-                        )}
-                      >
-                        {item.title}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <ol className="space-y-1">
-                {seriesPosts.map((post, index) => {
-                  const active =
-                    post.slug === currentSlug || post.id === currentSlug;
-                  return (
-                    <li key={post.id}>
-                      <Link
-                        href={getPostHref(postType, post)}
-                        onClick={() => setOpen(false)}
-                        className={cn(
-                          "flex items-start gap-2.5 rounded-xl px-3 py-2.5 text-sm leading-5 transition-colors",
-                          active
-                            ? "bg-muted/85 font-medium text-foreground"
-                            : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
-                        )}
-                      >
-                        <span
+          {(hasOutline || hasSeries) && (
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-3">
+              {tab === "outline" && hasOutline ? (
+                <ul className="space-y-0.5">
+                  {outlineItems.map((item) => {
+                    const isActive = activeId === item.id;
+                    const depth = Math.max(0, item.level - 2);
+                    return (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          onClick={() => handleHeadingClick(item.id)}
+                          style={{ paddingLeft: `${12 + depth * 14}px` }}
                           className={cn(
-                            "mt-0.5 shrink-0 font-mono text-[11px] tabular-nums",
-                            active ? "text-primary" : "opacity-55",
+                            "w-full cursor-pointer border-l py-2 pr-2 text-left text-sm leading-5 transition-colors",
+                            isActive
+                              ? "border-primary font-medium text-foreground"
+                              : "border-border/60 text-muted-foreground hover:border-border hover:text-foreground",
                           )}
                         >
-                          {String(index + 1).padStart(2, "0")}
-                        </span>
-                        <span className="line-clamp-2">{post.title}</span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </div>
+                          {item.title}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <ol className="space-y-1">
+                  {seriesPosts.map((post, index) => {
+                    const active =
+                      post.slug === currentSlug || post.id === currentSlug;
+                    return (
+                      <li key={post.id}>
+                        <Link
+                          href={getPostHref(postType, post)}
+                          onClick={() => setOpen(false)}
+                          className={cn(
+                            "flex items-start gap-2.5 rounded-xl px-3 py-2.5 text-sm leading-5 transition-colors",
+                            active
+                              ? "bg-muted/85 font-medium text-foreground"
+                              : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              "mt-0.5 shrink-0 font-mono text-[11px] tabular-nums",
+                              active ? "text-primary" : "opacity-55",
+                            )}
+                          >
+                            {String(index + 1).padStart(2, "0")}
+                          </span>
+                          <span className="line-clamp-2">{post.title}</span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </div>
+          )}
+
+          {hasQuickActions && (
+            <div className="flex shrink-0 items-center gap-2 border-t border-border/60 px-5 pt-3 md:hidden">
+              {markdown && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleCopyMarkdown}
+                  className="h-9 flex-1 gap-1.5 rounded-xl text-xs"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>{t.post.copyMarkdown}</span>
+                </Button>
+              )}
+              {readerHref && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-9 flex-1 gap-1.5 rounded-xl text-xs"
+                  nativeButton={false}
+                  render={
+                    <a
+                      href={readerHref}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={() => setOpen(false)}
+                    />
+                  }
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  <span>{t.post.readerMode}</span>
+                </Button>
+              )}
+            </div>
+          )}
         </SheetContent>
       </Sheet>
     </div>
