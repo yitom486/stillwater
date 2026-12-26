@@ -267,7 +267,7 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       aiSummarySubtitle: "主要观点、例子与思路",
       aiSummaryExpand: "展开",
       aiSummaryCollapse: "收起",
-      aiSummaryGeneratedBy: (author) => `摘要署名 · ${author}`,
+      aiSummaryGeneratedBy: (author) => `模型 · ${author}`,
     },
     htmlPost: {
       missingArtifact: "未找到该 HTML 文档的构建产物。",
@@ -442,7 +442,7 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       aiSummarySubtitle: "Key ideas, examples and reasoning",
       aiSummaryExpand: "Read",
       aiSummaryCollapse: "Collapse",
-      aiSummaryGeneratedBy: (author) => `Summary by ${author}`,
+      aiSummaryGeneratedBy: (author) => `Model · ${author}`,
     },
     htmlPost: {
       missingArtifact: "Built HTML artifact was not found.",
@@ -620,7 +620,7 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       aiSummarySubtitle: "主な論点と具体例、考え方",
       aiSummaryExpand: "開く",
       aiSummaryCollapse: "閉じる",
-      aiSummaryGeneratedBy: (author) => `要約 · ${author}`,
+      aiSummaryGeneratedBy: (author) => `モデル · ${author}`,
     },
     htmlPost: {
       missingArtifact: "HTML ビルド成果物が見つかりませんでした。",
@@ -796,7 +796,7 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       aiSummarySubtitle: "주요 관점과 사례, 그 근거",
       aiSummaryExpand: "열기",
       aiSummaryCollapse: "접기",
-      aiSummaryGeneratedBy: (author) => `요약 작성 · ${author}`,
+      aiSummaryGeneratedBy: (author) => `모델 · ${author}`,
     },
     htmlPost: {
       missingArtifact: "HTML 빌드 결과물을 찾을 수 없습니다.",
