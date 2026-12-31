@@ -439,6 +439,11 @@
 .th-selector { color: var(--th-selector); }
 .th-command { color: var(--th-command); }
 
+/* TanStack keeps the epigraph attribution as a soft newline. */
+.markdown-body.folio > blockquote:first-child > p {
+  white-space: pre-line;
+}
+
 .markdown-body .heading-anchor {
   margin-left: 0.3rem;
   color: var(--muted-foreground);
