@@ -12,9 +12,12 @@ export const ARTICLE_BASE_CLASSNAME = `
   prose-img:border prose-img:border-border/70 prose-img:shadow-none
 `.trim();
 
-export function getArticleClassName(customClassName?: string): string {
-  if (!customClassName) {
-    return ARTICLE_BASE_CLASSNAME;
-  }
-  return `${ARTICLE_BASE_CLASSNAME} ${customClassName}`;
+// Keep the reading trial scoped to one essay. Project guides have no post slug.
+const FOLIO_PREVIEW_SLUG = "wei-xue-ri-yi-wei-dao-ri-sun";
+
+export function getArticleClassName(customClassName?: string, postSlug?: string): string {
+  const base = postSlug === FOLIO_PREVIEW_SLUG
+    ? "folio min-w-0 max-w-full break-words"
+    : ARTICLE_BASE_CLASSNAME;
+  return customClassName ? `${base} ${customClassName}` : base;
 }

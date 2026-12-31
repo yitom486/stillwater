@@ -1,0 +1,152 @@
+/*
+ * Folio 0.1.0 · src/styles.css · vendored for the single-essay preview.
+ * Only the .folio wrapper opts in. No JS or build-time download.
+ *
+ * MIT License
+ *
+ * Copyright (c) 2026 Folio contributors
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+/* Scoped reading styles. Import this entry alone to keep JS off the page. */
+.folio {
+  --f-ink: var(--folio-ink, #283538);
+  --f-head: var(--folio-heading, #182a30);
+  --f-dim: var(--folio-muted, #51686b);
+  --f-accent: var(--folio-accent, #226c6d);
+  --f-wash: var(--folio-wash, #edf3f1);
+  --f-rule: var(--folio-border, #d6e0de);
+  --f-serif: var(--folio-serif, "Newsreader Variable", "Noto Serif SC Variable", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STSong", serif);
+  --f-sans: var(--folio-sans, system-ui, "PingFang SC", "Noto Sans CJK SC", sans-serif);
+  color: var(--f-ink);
+  font-family: var(--f-serif);
+  font-size: var(--folio-size, clamp(1.0625rem, .99rem + .24vw, 1.19rem));
+  font-weight: 400;
+  line-height: 1.98;
+  line-break: strict;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  letter-spacing: .012em;
+  text-rendering: optimizeLegibility;
+}
+:is(.dark, [data-theme="dark"]) .folio, .folio[data-theme="dark"] {
+  --f-ink: var(--folio-ink, #d3ddda);
+  --f-head: var(--folio-heading, #ecf3ef);
+  --f-dim: var(--folio-muted, #acbfbc);
+  --f-accent: var(--folio-accent, #94d1c8);
+  --f-wash: var(--folio-wash, #202f33);
+  --f-rule: var(--folio-border, #34484b);
+}
+.folio > :first-child { margin-block-start: 0 }
+.folio > :last-child { margin-block-end: 0 }
+.folio :where(p):not(:where(.not-prose, .not-prose *, [data-slot], [data-slot] *, .katex *)) {
+  margin-block: 1.12em;
+  line-height: inherit;
+  text-wrap: pretty;
+}
+.folio :where(strong):not(:where(.not-prose, .not-prose *, [data-slot], [data-slot] *)) { font-weight: 700; color: var(--f-head) }
+.folio :where(h1,h2,h3,h4,h5,h6):not(:where(.not-prose, .not-prose *, [data-slot], [data-slot] *)) {
+  color: var(--f-head);
+  font-family: var(--f-serif);
+  text-wrap: balance;
+  letter-spacing: .008em;
+  line-height: 1.5;
+  font-weight: 700;
+  margin: 2em 0 .75em;
+  scroll-margin-top: var(--folio-offset, 7rem);
+}
+.folio > h1 { font-size: 1.85em }
+.folio > h2 {
+  position: relative;
+  font-size: 1.47em;
+  border: 0;
+  margin-top: 2.75em;
+  padding: .77em 0 0;
+}
+.folio > h2::before {
+  content: ""; position: absolute; inset: 0 auto auto 0;
+  height: 2px; width: 1.25em; background: var(--f-accent);
+}
+.folio > h3 { font-size: 1.18em; margin-top: 2.25em }
+.folio > :is(h2,h3,h4) + :is(p,ul,ol,h3,h4) { margin-top: .86em }
+.folio > :is(h4,h5,h6) { font-family: var(--f-sans); font-size: 1em }
+.folio :where(a[href]):not(:where(.not-prose, .not-prose *, [data-slot], [data-slot] *, :is(h1,h2,h3,h4,h5,h6) *, .katex *)) {
+  color: var(--f-accent); text-underline-offset: .22em; text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+}
+.folio :where(a[href]):hover { text-decoration-color: currentColor }
+.folio :where(ul,ol):not(:where(.not-prose, .not-prose *, [data-slot], [data-slot] *)) { padding-inline-start: 1.45em; margin-block: 1em }
+.folio :where(ul):not(:where(.not-prose, .not-prose *, [data-slot], [data-slot] *)) { list-style: disc }
+.folio :where(ol):not(:where(.not-prose, .not-prose *, [data-slot], [data-slot] *)) { list-style: decimal }
+.folio li::marker { color: var(--f-accent); font-family: var(--f-sans); font-size: .9em }
+.folio :where(li):not(:where(.not-prose, .not-prose *, [data-slot], [data-slot] *)) { margin-block: .38em; padding-inline-start: .25em }
+.folio :where(li,blockquote) > :first-child { margin-top: 0 }
+.folio :where(li,blockquote) > :last-child { margin-bottom: 0 }
+.folio :where(blockquote):not(:where(.not-prose, .not-prose *, [data-slot], [data-slot] *)) {
+  border: 0; border-inline-start: 2px solid var(--f-accent);
+  padding: .18em 0 .18em 1.25em; margin: 1.85em 0; background: none;
+  color: var(--f-dim); font: inherit; line-height: 1.94; font-size: .96em;
+}
+.folio > blockquote:first-child { margin-top: 0; margin-bottom: 2.1em }
+.folio blockquote p::before, .folio blockquote p::after { content: none }
+.folio blockquote[data-alert] { padding: .9em 1.1em; background: var(--f-wash); font-family: var(--f-sans); font-size: .92em }
+.folio blockquote[data-alert] > p:first-child::first-line { font-weight: bold; color: var(--f-head) }
+.folio blockquote:is([data-alert="warning"],[data-alert="caution"]) { border-color: #b16a37 }
+.folio > hr { width: 4.5em; margin: 3em auto; border: 0; border-top: 1px solid var(--f-rule) }
+.folio :where(img,video):not(:where(.not-prose, .not-prose *, [data-slot], [data-slot] *, .katex *, .emoji)) { max-width: 100%; height: auto }
+.folio > p > img:only-child, .folio > img, .folio > figure { display: block; margin: 2em auto; border: 0; border-radius: .28em }
+.folio :where(figcaption,.folio-alt) { font: .82em/1.65 var(--f-sans); color: var(--f-dim); text-align: center }
+.folio :where(code):not(:where(pre *, .not-prose, .not-prose *, [data-slot], [data-slot] *, .katex *)) {
+  font: .86em/1.55 ui-monospace, Consolas, monospace; color: var(--f-head);
+  padding: .14em .31em; border-radius: .24em; background: var(--f-wash); border: none;
+}
+.folio :where(code)::before, .folio :where(code)::after { content: none }
+.folio > pre {
+  font: .83em/1.72 ui-monospace, "SFMono-Regular", Consolas, monospace;
+  background: #192b34; color: #e6f0ee; padding: 1.25em 1.45em; border-radius: .4em;
+  overflow: auto; tab-size: 4; margin: 1.55em 0; white-space: pre; letter-spacing: 0;
+}
+.folio > pre code { font: inherit; color: inherit; background: none; padding: 0 }
+.folio .folio-scroll, .folio .katex-display, .folio > table { max-width: 100%; overflow-x: auto }
+.folio > table { display: block }
+.folio .folio-scroll { margin-block: 1.65em }
+.folio :where(table):not(:where(.not-prose, .not-prose *, [data-slot], [data-slot] *, .katex *)) {
+  font: .88em/1.7 var(--f-sans); font-variant-numeric: tabular-nums; width: 100%; border-collapse: collapse;
+}
+.folio :where(th,td):not(:where(.not-prose, .not-prose *, [data-slot], [data-slot] *, .katex *)) {
+  text-align: start; padding: .66em .9em; border: 0; border-bottom: 1px solid var(--f-rule); vertical-align: top;
+}
+.folio :where(th):not(:where(.not-prose, .not-prose *, [data-slot], [data-slot] *, .katex *)) { background: var(--f-wash); color: var(--f-head); font-weight: 600 }
+.folio .katex-display { padding: .35em 0; overflow-y: hidden }
+.folio :where(.katex,math) { letter-spacing: normal; line-height: normal }
+.folio .footnotes { font-size: .85em; color: var(--f-dim) }
+.folio .footnote-item { scroll-margin-top: 6rem }
+@media(max-width: 620px) {
+  .folio { line-height: 1.92; letter-spacing: .006em }
+  .folio > h2 { font-size: 1.34em; margin-top: 2.35em }
+  .folio > h3 { font-size: 1.13em }
+  .folio :where(blockquote) { padding-inline-start: 1em }
+}
+@media print {
+  .folio { font-size: 11pt; color: #111 }
+  .folio :is(h1,h2,h3,h4) { break-after: avoid }
+  .folio :is(blockquote,pre,img,tr) { break-inside: avoid }
+  .folio pre { white-space: pre-wrap }
+}

@@ -16,7 +16,7 @@ export function PostContent({
   tanstackDocument,
   className = "",
 }: PostContentProps) {
-  const articleClassName = getArticleClassName(className);
+  const articleClassName = getArticleClassName(className, slug);
 
   if (usesMdxModule) {
     return (
