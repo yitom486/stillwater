@@ -1,3 +1,5 @@
+import { compileFolio } from "./folio-document";
+import { summaryMath } from "../src/lib/summary-math";
 import { createPdfPublisher } from "./folio-pdf";
 import { sectionLabels, selectTheme } from "./folio-theme";
 import { guideIndex } from "./guide-index";
@@ -57,12 +59,13 @@ const VALID_SORT_ORDERS = new Set<PostSortOrder>([
 const contentRoot = resolveContentRoot();
 const generatedDir = path.resolve("src/content-generated");
 const generatedBodyDir = path.join(generatedDir, "bodies");
+const generatedSourceDir = path.join(generatedDir, "sources");
 const generatedMdxDir = path.join(generatedDir, "mdx");
 const publicMediaDir = path.resolve("public/content-media");
 const publicHtmlDir = path.resolve("public/content-html");
 const cloudNotes = loadNotes(CLOUD_NOTES);
 
-const articleExtensions = docsMarkdownExtensions();
+const articleExtensions = [summaryMath(), ...docsMarkdownExtensions()];
 
 function toPosix(p: string): string {
   return p.split(path.sep).join("/");
@@ -443,12 +446,6 @@ function readGitDates() {
   return history;
 }
 
-function containsMathSyntax(source: string): boolean {
-  const withoutFenced = source.replace(/```[\s\S]*?```/g, "");
-  const withoutInline = withoutFenced.replace(/`[^`\n]*`/g, "");
-  return /\$\$[\s\S]+?\$\$|\$(?!\s)(?:\\.|[^$\\\n])+(?<!\s)\$/.test(withoutInline);
-}
-
 function convertHtmlStyleToJsx(mdx: string): string {
   return mdx.replace(/style="([^"]*)"/g, (_match, styleStr: string) => {
     const styles = styleStr
@@ -657,6 +654,8 @@ async function buildContent() {
     return state.visible;
   });
 
+  rmSync(generatedSourceDir, { recursive: true, force: true });
+  mkdirSync(generatedSourceDir, { recursive: true });
   rmSync(generatedBodyDir, { recursive: true, force: true });
   mkdirSync(generatedBodyDir, { recursive: true });
   rmSync(publicMediaDir, { recursive: true, force: true });
@@ -760,14 +759,11 @@ async function buildContent() {
       rewrittenMarkdown = rewriteMarkdownLinksAndImages(entry.body, entry.rel, sourceToUrl);
       const markdownBody = stripLeadingMarkdownHeading(rewrittenMarkdown);
       parsedDoc = parseMarkdown(markdownBody, {
-        extensions: articleExtensions,
+        extensions: enableJsx ? docsMarkdownExtensions() : articleExtensions,
         allowHtml: true,
       });
-      headings = (parsedDoc.headings ?? [])
-        .map((h) => ({ id: h.id, title: h.text, level: h.level }));
-
-      const needsMdxModule = enableJsx || containsMathSyntax(rewrittenMarkdown);
-      if (needsMdxModule) {
+      if (enableJsx) {
+        headings = (parsedDoc.headings ?? []).map((h) => ({ id: h.id, title: h.text, level: h.level }));
         try {
           const prepared = convertHtmlStyleToJsx(markdownBody);
           const compiled = await compile(prepared, {
@@ -839,22 +835,23 @@ async function buildContent() {
       indexMap.get(`${entry.postType}/${entry.categoryDir}`)?.meta.folio_theme,
       entry.meta.folio_theme, entry.rel,
     );
-    // A Markdown file containing math may use MDX for web display. Its source
-    // is still portable Markdown. JSX-enabled sources and standalone HTML are not.
-    const sections = sectionLabels(headings, folioTheme);
-    const pdfUrl = folioTheme && !enableJsx && parsedDoc
-      ? pdf?.add({
-          slug, title, theme: folioTheme, document: parsedDoc, math: usesMdxModule, sections,
+    // The same object feeds the body chunk, the outline and both print backends.
+    const publication = folioTheme && !enableJsx && parsedDoc
+      ? compileFolio(parsedDoc, title, {
+          theme: folioTheme,
           author: typeof entry.meta.author === "string" ? entry.meta.author : "",
-          markdown: stripLeadingMarkdownHeading(rewrittenMarkdown),
-        }) ?? null
+        })
       : null;
+    const document = publication?.document ?? null;
+    if (publication) headings = publication.headings;
+    const sections = sectionLabels(headings, folioTheme);
+    const pdfUrl = document ? pdf?.add({ slug, document, sections }) ?? null : null;
     const body: PostBody = {
-      folioTheme, pdfUrl, sections,
-      rawContent: rewrittenMarkdown,
+      folioTheme, pdfUrl, sections, document,
       headings,
       aiSummary,
     };
+    writeFileSync(path.join(generatedSourceDir, `${slug}.json`), JSON.stringify({ rawContent: rewrittenMarkdown }), "utf8");
     writeFileSync(path.join(generatedBodyDir, `${slug}.json`), JSON.stringify(body), "utf8");
 
     posts.push({
@@ -937,7 +934,7 @@ export const CONTENT_POSTS: ContentPost[] = summaries.map(post => ({
 
   const htmlCount = posts.filter((p) => p.format === "html").length;
   console.log(
-    `[stillwater] Built ${posts.length} published posts (${mdxCount} MDX/math, ${htmlCount} HTML) across ${categories.length} active categories from ${contentRoot}`,
+    `[stillwater] Built ${posts.length} published posts (${mdxCount} MDX, ${htmlCount} HTML) across ${categories.length} active categories from ${contentRoot}`,
   );
 }
 

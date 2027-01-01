@@ -1,4 +1,3 @@
-import type { FolioTheme } from "@/lib/content-types";
 import Image from "@/components/compat/app-image";
 import React from "react";
 import type { MarkdownDocument } from "@tanstack/markdown";
@@ -12,8 +11,6 @@ import { highlightMarkdownCode, normalizeCodeLanguage } from "@/lib/markdown/hig
 interface TanStackMarkdownRendererProps {
   document: MarkdownDocument;
   articleClassName?: string;
-  folioTheme?: FolioTheme | null;
-  sections?: Record<string, string>;
   allowHtml?: boolean;
 }
 
@@ -44,7 +41,7 @@ function extractCodeElement(children: React.ReactNode) {
  * - Mermaid 分支
  * - 代码块工具栏与复制
  */
-function MarkdownPre({
+export function MarkdownPre({
   children,
   className,
   "data-lang": dataLang,
@@ -97,7 +94,7 @@ function MarkdownPre({
   );
 }
 
-function MarkdownImage({ src, alt, title, width, height }: React.ComponentPropsWithoutRef<"img">) {
+export function MarkdownImage({ src, alt, title, width, height }: React.ComponentPropsWithoutRef<"img">) {
   if (!src) return null;
 
   return (
@@ -113,7 +110,7 @@ function MarkdownImage({ src, alt, title, width, height }: React.ComponentPropsW
   );
 }
 
-function MarkdownLink({ href, children, ...props }: React.ComponentPropsWithoutRef<"a">) {
+export function MarkdownLink({ href, children, ...props }: React.ComponentPropsWithoutRef<"a">) {
   const external = Boolean(href && /^https?:\/\//i.test(href));
 
   return (
@@ -127,13 +124,9 @@ function MarkdownLink({ href, children, ...props }: React.ComponentPropsWithoutR
   );
 }
 
-const SectionLabels = React.createContext<Readonly<Record<string, string>>>({});
-
 function heading(tag: "h1" | "h2" | "h3" | "h4" | "h5" | "h6") {
-  return function SectionHeading({ id, ...props }: React.ComponentPropsWithoutRef<"h2">) {
-    const labels = React.useContext(SectionLabels);
-    const label = id && Object.hasOwn(labels, id) ? labels[id] : undefined;
-    return React.createElement(tag, { id, className: "scroll-mt-28", "data-section": label, ...props });
+  return function SectionHeading(props: React.ComponentPropsWithoutRef<"h2">) {
+    return React.createElement(tag, { className: "scroll-mt-28", ...props });
   };
 }
 
@@ -157,29 +150,22 @@ const markdownComponents: MarkdownComponents = {
 export function TanStackMarkdownRenderer({
   document,
   articleClassName,
-  folioTheme,
-  sections,
   allowHtml = true,
 }: TanStackMarkdownRendererProps) {
   return (
-    <article
-      className={cn(articleClassName, "markdown-body")}
-      data-folio-theme={folioTheme ?? undefined}
-    >
-      <SectionLabels.Provider value={sections ?? {}}>
-        <Markdown
-          components={markdownComponents}
-          allowHtml={allowHtml}
-          headingAnchors={{
-            content: "#",
-            className: "heading-anchor",
-            ariaHidden: true,
-            tabIndex: -1,
-          }}
-        >
-          {document}
-        </Markdown>
-      </SectionLabels.Provider>
+    <article className={cn(articleClassName, "markdown-body")}>
+      <Markdown
+        components={markdownComponents}
+        allowHtml={allowHtml}
+        headingAnchors={{
+          content: "#",
+          className: "heading-anchor",
+          ariaHidden: true,
+          tabIndex: -1,
+        }}
+      >
+        {document}
+      </Markdown>
     </article>
   );
 }

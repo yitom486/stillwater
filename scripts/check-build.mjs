@@ -62,6 +62,13 @@ try {
       assert.ok(["literary", "technical", "academic"].includes(body.folioTheme), path);
       assert.ok(html.includes(`data-folio-theme="${body.folioTheme}"`), path);
     }
+    assert.ok(!("rawContent" in body), path);
+    if (post.format === "markdown") {
+      assert.equal(body.document?.version, 1, path);
+      assert.equal(body.document.meta.theme, body.folioTheme, path);
+      assert.ok(html.includes('data-folio-version="1"'), path);
+      for (const heading of body.headings) assert.ok(html.includes(`id="${heading.id}"`), path + "#" + heading.id);
+    } else assert.equal(body.document, null, path);
     if (process.argv.includes("--pdf") && post.format !== "html" && !post.enableJsx)
       assert.equal(body.pdfUrl, "/content-pdf/" + slug + ".pdf", path);
     if (body.pdfUrl) {

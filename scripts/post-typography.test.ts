@@ -116,11 +116,17 @@ test(
     assert.equal(body("interactive").folioTheme, "academic");
     assert.equal(body("live").folioTheme, "technical");
     assert.equal(body("live").pdfUrl, null);
+    const web = body("live").document;
+    assert.equal(web.version, 1);
+    assert.equal(web.meta.theme, "technical");
+    assert.equal(body("interactive").document, null);
+    assert.ok(!("rawContent" in body("live")));
     assert.ok(!existsSync(downloads));
     if (process.env.FOLIO_TEST_PDF !== "1") return;
     build(true);
     assert.deepEqual(readdirSync(downloads), ["live.pdf"]);
     assert.equal(body("interactive").pdfUrl, null);
+    assert.deepEqual(body("live").document, web);
     assert.equal(body("live").pdfUrl, "/content-pdf/live.pdf");
     assert.equal(readFileSync(path.join(downloads, "live.pdf")).subarray(0, 5).toString(), "%PDF-");
     idea("notes/live.md", "status: draft");

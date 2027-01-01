@@ -2,6 +2,7 @@
 
 import { ArrowUp, BookOpen, Copy, Download, List } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { copyPostSource } from "@/lib/post-source";
 import { toast } from "sonner";
 import Link from "@/components/compat/app-link";
 import { Button } from "@/components/ui/button";
@@ -31,8 +32,7 @@ interface MobileReadingDockProps {
   onBackToTop?: () => void;
   /** Show on all screen sizes (e.g. fullpage HTML mode without desktop sidebars). */
   alwaysVisible?: boolean;
-  /** Optional raw markdown for quick mobile copy action. */
-  markdown?: string;
+  copySlug?: string;
   /** Optional clean reader mode URL for mobile quick open. */
   readerHref?: string;
   pdfHref?: string | null;
@@ -50,7 +50,7 @@ export function MobileReadingDock({
   onSelectHeading,
   onBackToTop,
   alwaysVisible = false,
-  markdown,
+  copySlug,
   readerHref,
   pdfHref,
 }: MobileReadingDockProps) {
@@ -66,7 +66,7 @@ export function MobileReadingDock({
 
   const hasOutline = outlineItems.length >= 2;
   const hasSeries = seriesPosts.length >= 2;
-  const hasQuickActions = Boolean(markdown || readerHref || pdfHref);
+  const hasQuickActions = Boolean(copySlug || readerHref || pdfHref);
   const [tab, setTab] = useState<"outline" | "series">(
     hasOutline ? "outline" : "series",
   );
@@ -123,9 +123,9 @@ export function MobileReadingDock({
   const dashOffset = RING_CIRCUMFERENCE * (1 - progress);
 
   const handleCopyMarkdown = async () => {
-    if (!markdown) return;
+    if (!copySlug) return;
     try {
-      await navigator.clipboard.writeText(markdown);
+      await copyPostSource(copySlug);
       toast.success(t.ideas.copied);
       setOpen(false);
     } catch {
@@ -350,7 +350,7 @@ export function MobileReadingDock({
                   PDF
                 </Button>
               )}
-              {markdown && (
+              {copySlug && (
                 <Button
                   variant="outline"
                   size="sm"

@@ -229,3 +229,36 @@
 .folio[data-folio-theme="technical"] > :is(h1,h2,h3,h4,h5,h6)[data-section]::before {
   font:600 .73em/1.5 var(--font-mono); letter-spacing:.025em;
 }
+
+/* Keep copy, heading IDs and search text unchanged. Browsers without native
+   East Asian spacing retain the author's original spacing. */
+.folio:lang(zh) {
+  line-break: strict;
+  word-break: normal;
+  text-autospace: normal;
+  text-spacing-trim: trim-start;
+}
+.folio:lang(zh) :where(p, li, figcaption, th, td) {
+  text-wrap: pretty;
+  hanging-punctuation: allow-end;
+  orphans: 2;
+  widows: 2;
+}
+.folio:lang(zh) :where(h1, h2, h3, h4, h5, h6) {
+  text-wrap: balance;
+  break-after: avoid;
+}
+.folio:lang(zh) :is(pre, code, kbd, samp, math, .katex, .not-prose, [data-slot], svg) {
+  text-autospace: no-autospace;
+  text-spacing-trim: space-all;
+  hanging-punctuation: none;
+}
+.folio:lang(zh) :is(pre, code, kbd, samp, math, .katex) {
+  letter-spacing: normal;
+}
+.folio .folio-pair { white-space: nowrap; letter-spacing: 0 }
+.folio[data-folio-theme] > p[data-align="center"] { text-align: center; text-indent: 0 }
+.folio figure { break-inside: avoid }
+.folio figure img { display: block; margin-inline: auto }
+.folio figure figcaption { max-width: 38em; margin: .75em auto 0; text-wrap: balance }
+.folio .katex-display { max-width: 100%; overflow-x: auto; text-indent: 0 }

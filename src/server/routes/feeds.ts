@@ -1,6 +1,6 @@
 import { toPortableMarkdown } from "@/lib/markdown/export";
 import { stripLeadingMarkdownHeading } from "@/lib/markdown/leading-heading";
-import { loadPostBody } from "@/lib/post-body";
+import { loadPostSource } from "@/lib/post-source";
 import { Hono } from "hono";
 import { getAllPublishedPosts, getCategories } from "@/lib/content";
 import { PRODUCTS } from "@/config/products";
@@ -153,7 +153,7 @@ ${body}
       const posts = getAllPublishedPosts();
       const sections = await Promise.all(
         posts.map(async (post) => {
-          const { rawContent } = await loadPostBody(post.slug);
+          const { rawContent } = await loadPostSource(post.slug);
           const body = post.usesMdxModule ? toPortableMarkdown(rawContent) : rawContent;
           return `# ${post.title}\n\nURL: ${baseUrl}/posts/${post.postType}/${post.slug}\n\n${stripLeadingMarkdownHeading(body)}`;
         }),

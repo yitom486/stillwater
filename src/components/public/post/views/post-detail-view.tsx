@@ -1,8 +1,4 @@
 import { RelatedProjects } from "@/components/public/projects/related-content";
-import { useMemo } from "react";
-import { docsMarkdownExtensions } from "@tanstack/markdown/extensions/docs";
-import { parseMarkdown } from "@tanstack/markdown/parser";
-import { stripLeadingMarkdownHeading } from "@/lib/markdown/leading-heading";
 import { ArrowLeft, ArrowRight, BookOpen, Download } from "lucide-react";
 import Image from "@/components/compat/app-image";
 import Link from "@/components/compat/app-link";
@@ -45,11 +41,6 @@ export function PostDetailView({ post }: PostDetailViewProps) {
     : getSafeImageUrl(post.coverMedia, "xlarge") ||
       getThumbnailUrl(post.coverMediaId, "xlarge");
   const toc = post.headings;
-  const document = useMemo(() => post.usesMdxModule ? null :
-    parseMarkdown(stripLeadingMarkdownHeading(post.rawContent), {
-      extensions: docsMarkdownExtensions(),
-      allowHtml: true,
-    }), [post.rawContent, post.usesMdxModule]);
   const category = post.category;
 
   const seriesPosts = sortSeriesPosts(
@@ -129,7 +120,7 @@ export function PostDetailView({ post }: PostDetailViewProps) {
               </Button>
             )}
             <CopyPageMenu
-              markdown={post.rawContent}
+              copySlug={post.slug}
               markdownHref={markdownHref}
               readerHref={readerHref}
             />
@@ -239,7 +230,7 @@ export function PostDetailView({ post }: PostDetailViewProps) {
                 folioTheme={post.folioTheme}
                 sections={post.sections}
                 usesMdxModule={post.usesMdxModule}
-                tanstackDocument={document}
+                document={post.document}
               />
 
               <RelatedProjects post={post} />
@@ -298,7 +289,7 @@ export function PostDetailView({ post }: PostDetailViewProps) {
         postType={postType}
         currentSlug={currentSlug}
         categoryName={category.name}
-        markdown={post.rawContent}
+        copySlug={post.slug}
         pdfHref={post.pdfUrl}
         readerHref={readerHref}
       />

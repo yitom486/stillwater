@@ -1,7 +1,4 @@
-import type { MarkdownDocument } from "@tanstack/markdown";
-import { docsMarkdownExtensions } from "@tanstack/markdown/extensions/docs";
-import { parseMarkdown } from "@tanstack/markdown/parser";
-import { summaryMath } from "../src/lib/summary-math";
+import type { DocumentNode, FolioDocument } from "../src/lib/folio-document";
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
@@ -15,38 +12,31 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import type { FolioTheme } from "../src/lib/content-types";
-
-interface PrintPost {
+export interface PrintPost {
   slug: string;
-  title: string;
-  author: string;
-  markdown: string;
-  theme: FolioTheme;
-  document: MarkdownDocument;
-  math: boolean;
+  document: FolioDocument;
   sections: Record<string, string>;
 }
 
-type Render = (post: PrintPost, image: (src: string) => string | undefined) => string;
+type ImageResolver = (src: string) => string | undefined;
+type Render = (post: PrintPost, image: ImageResolver) => string;
 
-// Load at build time only. No SDK, AST or Typst dependency in the Worker.
+function absoluteLink(href: string) {
+  return /^\/(?!\/)/.test(href) ? new URL(href, "https://ty1547.com").href : href;
+}
+
+// An authorized local build can use Folio's native printer. It receives the
+// exact same v1 document as React, never Markdown or a second parser.
 async function loadRenderer(root: string): Promise<Render> {
-  const source = (file: string) => pathToFileURL(path.resolve(root, "src", file)).href;
-  const { parseArticle, walk } = await import(source("index.ts"));
-  const { renderTypst } = await import(source("typst.ts"));
-  return (post, image) => {
-    // Front matter and the leading H1 have already been handled by Stillwater.
-    const doc = parseArticle("---\n{}\n---\n" + post.markdown, { extractTitle: false });
-    doc.title = post.title;
-    doc.meta.author = post.author;
-    for (const node of walk(doc)) {
-      if (node.type === "link" && /^\/(?!\/)/.test(node.href)) {
-        node.href = new URL(node.href, "https://ty1547.com").href;
-      }
-    }
-    return renderTypst(doc, { theme: post.theme, publication: "Stillwater", resolveImage: image });
-  };
+  const file = pathToFileURL(path.resolve(root, "src/publication.ts")).href;
+  const { preparePublication } = await import(file);
+  return ({ document, sections }, image) =>
+    preparePublication(document, { takeOwnership: true }).typst({
+      publication: "Stillwater",
+      resolveImage: image,
+      resolveLink: absoluteLink,
+      sections,
+    });
 }
 
 // Some original illustrations are JPEGs stored in .png files. Typst
@@ -54,8 +44,7 @@ async function loadRenderer(root: string): Promise<Render> {
 export function imageFormat(data: Buffer) {
   if (data.subarray(0, 3).equals(Buffer.from([255, 216, 255]))) return "jpg";
   if (data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return "png";
-  if (data.toString("ascii", 0, 4) === "RIFF" && data.toString("ascii", 8, 12) === "WEBP")
-    return "webp";
+  if (data.toString("ascii", 0, 4) === "RIFF" && data.toString("ascii", 8, 12) === "WEBP") return "webp";
   if (/<svg[\s>]/i.test(data.toString("utf8", 0, 1024))) return "svg";
   return undefined;
 }
@@ -64,29 +53,26 @@ export function pdfAssetName(src: string) {
   return /^\/content-media\/([a-zA-Z0-9_-]+-[a-f0-9]{12}\.(?:png|jpe?g|webp|svg))$/.exec(src)?.[1];
 }
 
-// Public CI can print directly from Stillwater's parsed TanStack tree.
-// Only the optional private backend loads the Folio SDK.
+// Bind resources separately. The template cannot use a raw image path from
+// the document to access the filesystem, and no node is edited for printing.
+export function printBindings({ document, sections }: PrintPost, image: ImageResolver) {
+  const images = new Map<string, string>();
+  const links = new Map<string, string>();
+  function visit(node: DocumentNode) {
+    if ("src" in node && !images.has(node.src)) images.set(node.src, image(node.src) ?? "");
+    if ("href" in node) links.set(node.href, absoluteLink(node.href));
+    if ("children" in node) for (const child of node.children) visit(child);
+  }
+  visit(document);
+  return { document, sections, images: Object.fromEntries(images), links: Object.fromEntries(links) };
+}
+
 const template = readFileSync(new URL("./post-print.typ", import.meta.url), "utf8");
 function standalone(stage: string): Render {
   return (post, image) => {
-    const tree = post.math
-      ? parseMarkdown(post.markdown, { extensions: [summaryMath(), ...docsMarkdownExtensions()] })
-      : post.document;
-    const data = { title: post.title, theme: post.theme, author: post.author, nodes: tree.children };
-    const json = JSON.stringify(data, (_key, node) => {
-      if (node?.type === "image") return { ...node, src: image(node.src) ?? "" };
-      if (node?.type === "link" && /^\/(?!\/)/.test(node.href)) {
-        return { ...node, href: new URL(node.href, "https://ty1547.com").href };
-      }
-      if (node?.type === "heading" && node.id && Object.hasOwn(post.sections, node.id)) {
-        return { ...node, section: post.sections[node.id] + "  " };
-      }
-      return node;
-    });
-    // Slugs are validated before being used for filenames. No Markdown is
-    // interpolated into the Typst program.
-    writeFileSync(path.join(stage, post.slug + ".json"), json);
-    return template.replace('"post.json"', JSON.stringify(post.slug + ".json"));
+    const file = post.slug + ".json";
+    writeFileSync(path.join(stage, file), JSON.stringify(printBindings(post, image)));
+    return template.replace('"post.json"', JSON.stringify(file));
   };
 }
 

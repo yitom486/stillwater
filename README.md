@@ -47,7 +47,9 @@ bun run deploy             # 使用 cf CLI 部署到 Cloudflare Workers
 
 ## Folio 排版与 PDF
 
-文章详情页保留原来的 TanStack Markdown、MDX 组件、代码复制、Mermaid 和目录锚点。独立 HTML 页面使用原有的交互阅读器，项目指南保留原样式。
+普通文章仅在构建时用 TanStack 解析一次。`scripts/folio-document.ts` 将结果转换为 Folio v1 文档。目录、编号、React 正文和 PDF 都来自这棵树。网页直接渲染节点并复用代码复制、Mermaid、图片和公式组件。MDX、独立 HTML 阅读器和项目指南保留各自的渲染路径。
+
+每篇文章的正文快照存放在 `src/content-generated/bodies`。原文另存于 `src/content-generated/sources`，复制、订阅和原文导出时才读取。正文渲染不再需要 Markdown 字符串。插图与后续居中图注合并，独立题记保留居中。中英文间距、标点禁则、成对破折号与省略号在显示时处理，代码与原文保持不变。
 
 在文章或栏目 `index.md` 的 YAML 中加入以下配置即可选择主题。
 
@@ -72,13 +74,13 @@ node scripts/check-build.mjs --pdf
 FOLIO_TEST_PDF=1 bun test scripts
 ```
 
-公共 CI 与部署默认使用站点的 TanStack 文档树和 `scripts/post-print.typ` 模板，无需跨仓库凭据。已获授权的工作环境可设置 `FOLIO_ROOT`，指向安装过依赖的 Folio 源码根目录，构建时直接调用其 Markdown 解析器和 Typst 导出器。此路径使用 Folio 的独立版式，分页可能不同。构建不会把 SDK、Typst 或中间文档送到浏览器或 Worker。
+公共 CI 与部署默认运行 `scripts/post-print.typ`。模板从正文快照读取内容，独立接收图片映射、链接映射和章节编号，无需跨仓库凭据。已获授权的环境可将 `FOLIO_ROOT` 指向包含 `src/publication.ts` 并已安装依赖的 Folio 源码根目录。此时 `preparePublication` 直接接管同一份文档，仅切换打印模板。两套模板的分页可能不同。SDK 和 Typst 仅在构建时执行。
 
 ```sh
 FOLIO_ROOT=../Folio bun run build:pdf
 ```
 
-只有实际输出的文件才提供下载。MDX、启用 JSX 的 Markdown 和独立 HTML 不导出。数学 Markdown 即使在网页走 MDX 编译，仍按原始 Markdown 生成 PDF。打印时仅使用站内构建生成的本地插图，外部图片保留替代文字，Mermaid 保留源代码。下载目录每次构建都会重建，不保留撤稿或转为隐藏的文章。
+只有实际输出的文件才提供下载。MDX、启用 JSX 的 Markdown 和独立 HTML 不导出。普通 Markdown 里的数学公式进入同一份文档，网页使用 KaTeX，打印使用 MiTeX。打印时仅使用站内构建生成的本地插图，外部图片保留替代文字，Mermaid 保留源代码。下载目录每次构建都会重建，不保留撤稿或转为隐藏的文章。
 
 ## 造物文档
 

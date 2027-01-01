@@ -1,6 +1,7 @@
 "use client";
 
 import { BookOpen, ChevronDown, Copy, FileText } from "lucide-react";
+import { copyPostSource } from "@/lib/post-source";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -13,13 +14,13 @@ import {
 import { useSiteLocale } from "@/lib/site-i18n";
 
 interface CopyPageMenuProps {
-  markdown: string;
+  copySlug: string;
   markdownHref?: string;
   readerHref?: string;
 }
 
 export function CopyPageMenu({
-  markdown,
+  copySlug,
   markdownHref,
   readerHref,
 }: CopyPageMenuProps) {
@@ -27,7 +28,7 @@ export function CopyPageMenu({
 
   async function copyMarkdown() {
     try {
-      await navigator.clipboard.writeText(markdown);
+      await copyPostSource(copySlug);
       toast.success(t.ideas.copied);
     } catch {
       toast.error("Copy failed");
