@@ -1,3 +1,5 @@
+import type { FolioTheme } from "@/lib/content-types";
+
 export const ARTICLE_BASE_CLASSNAME = `
   prose prose-base sm:prose-lg dark:prose-invert min-w-0 max-w-none max-w-full break-words
   leading-[1.9] text-foreground/90
@@ -12,12 +14,8 @@ export const ARTICLE_BASE_CLASSNAME = `
   prose-img:border prose-img:border-border/70 prose-img:shadow-none
 `.trim();
 
-// Keep the reading trial scoped to one essay. Project guides have no post slug.
-const FOLIO_PREVIEW_SLUG = "wei-xue-ri-yi-wei-dao-ri-sun";
-
-export function getArticleClassName(customClassName?: string, postSlug?: string): string {
-  const base = postSlug === FOLIO_PREVIEW_SLUG
-    ? "folio min-w-0 max-w-full break-words"
-    : ARTICLE_BASE_CLASSNAME;
+// Project documentation has no theme and retains the existing prose renderer.
+export function getArticleClassName(customClassName?: string, theme?: FolioTheme | null): string {
+  const base = theme ? "folio min-w-0 max-w-full break-words" : ARTICLE_BASE_CLASSNAME;
   return customClassName ? `${base} ${customClassName}` : base;
 }

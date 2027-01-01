@@ -45,6 +45,41 @@ bun run preview            # 本地预览构建后的 Worker
 bun run deploy             # 使用 cf CLI 部署到 Cloudflare Workers
 ```
 
+## Folio 排版与 PDF
+
+文章详情页保留原来的 TanStack Markdown、MDX 组件、代码复制、Mermaid 和目录锚点。独立 HTML 页面使用原有的交互阅读器，项目指南保留原样式。
+
+在文章或栏目 `index.md` 的 YAML 中加入以下配置即可选择主题。
+
+```yaml
+folio_theme: academic
+```
+
+覆盖顺序为单篇文章、栏目配置、内置栏目映射、文章类型。输入无效的主题名会在构建时报出文件位置。
+
+| 主题 | 默认栏目 |
+| --- | --- |
+| `literary` 文学 | 人间世、三十题记、比特漫笔，其余随笔 |
+| `technical` 技术 | FastAPI、Django、Next.js，其余技术文章 |
+| `academic` 学术 | 数海拾贝、RL 奥德赛 |
+
+`bun run build:pdf` 会在 Vite 打包前为可见的普通 Markdown 生成 `public/content-pdf/<slug>.pdf`。本地请在 Python 3.12 虚拟环境中安装 `typst==0.15.2`，系统安装 Noto CJK 和 DejaVu 字体。带公式的文章首次编译需要下载 Typst 的 `@preview/mitex:0.2.7`。仅运行 `bun run build` 或 `bun run dev` 会清理历史 PDF 并隐藏下载入口。运行 `bunx vite preview` 可预览已生成的生产构建。
+
+```sh
+bun run build:pdf
+bun run typecheck
+node scripts/check-build.mjs --pdf
+FOLIO_TEST_PDF=1 bun test scripts
+```
+
+公共 CI 与部署默认使用站点的 TanStack 文档树和 `scripts/post-print.typ` 模板，无需跨仓库凭据。已获授权的工作环境可设置 `FOLIO_ROOT`，指向安装过依赖的 Folio 源码根目录，构建时直接调用其 Markdown 解析器和 Typst 导出器。此路径使用 Folio 的独立版式，分页可能不同。构建不会把 SDK、Typst 或中间文档送到浏览器或 Worker。
+
+```sh
+FOLIO_ROOT=../Folio bun run build:pdf
+```
+
+只有实际输出的文件才提供下载。MDX、启用 JSX 的 Markdown 和独立 HTML 不导出。数学 Markdown 即使在网页走 MDX 编译，仍按原始 Markdown 生成 PDF。打印时仅使用站内构建生成的本地插图，外部图片保留替代文字，Mermaid 保留源代码。下载目录每次构建都会重建，不保留撤稿或转为隐藏的文章。
+
 ## 造物文档
 
 站内短导读放在 `src/project-guides/<项目>/<章节 ID>.md`。章节顺序、标题和公开来源由 `src/config/products.ts` 中的 `documents` 指定。同步只读取四个项目的 `master` 分支，每个项目固定到一次提交。

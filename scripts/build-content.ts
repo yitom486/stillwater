@@ -1,3 +1,5 @@
+import { createPdfPublisher } from "./folio-pdf";
+import { sectionLabels, selectTheme } from "./folio-theme";
 import { guideIndex } from "./guide-index";
 import { CLOUD_NOTES, loadNotes, readArticleNote, selectSummary, sourceDigest, summaryInput, summaryPath } from "./generate-ai-summaries";
 import { execFileSync } from "node:child_process";
@@ -662,6 +664,7 @@ async function buildContent() {
   rmSync(generatedMdxDir, { recursive: true, force: true });
   mkdirSync(generatedMdxDir, { recursive: true });
 
+  const pdf = await createPdfPublisher(publicMediaDir);
   const sourceToUrl = new Map<string, string>();
   for (const entry of visibleEntries) {
     const slug = String(entry.meta.slug);
@@ -742,6 +745,7 @@ async function buildContent() {
     let rewrittenMarkdown = "";
     let headings: TocHeading[] = [];
     let usesMdxModule = false;
+    let parsedDoc: ReturnType<typeof parseMarkdown> | undefined;
 
     if (isHtmlFile) {
       const rawMode = typeof entry.meta.render_mode === "string" ? entry.meta.render_mode.toLowerCase() : "immersive";
@@ -755,7 +759,7 @@ async function buildContent() {
     } else {
       rewrittenMarkdown = rewriteMarkdownLinksAndImages(entry.body, entry.rel, sourceToUrl);
       const markdownBody = stripLeadingMarkdownHeading(rewrittenMarkdown);
-      const parsedDoc = parseMarkdown(markdownBody, {
+      parsedDoc = parseMarkdown(markdownBody, {
         extensions: articleExtensions,
         allowHtml: true,
       });
@@ -830,7 +834,23 @@ async function buildContent() {
       aiSummary = readArticleNote({ filePath, sourceSha256: entry.sourceSha256, ...input })
         ?? selectSummary(input, cloudNotes[slug]);
     }
+    const folioTheme = isHtmlFile ? null : selectTheme(
+      entry.postType, category.slug,
+      indexMap.get(`${entry.postType}/${entry.categoryDir}`)?.meta.folio_theme,
+      entry.meta.folio_theme, entry.rel,
+    );
+    // A Markdown file containing math may use MDX for web display. Its source
+    // is still portable Markdown. JSX-enabled sources and standalone HTML are not.
+    const sections = sectionLabels(headings, folioTheme);
+    const pdfUrl = folioTheme && !enableJsx && parsedDoc
+      ? pdf?.add({
+          slug, title, theme: folioTheme, document: parsedDoc, math: usesMdxModule, sections,
+          author: typeof entry.meta.author === "string" ? entry.meta.author : "",
+          markdown: stripLeadingMarkdownHeading(rewrittenMarkdown),
+        }) ?? null
+      : null;
     const body: PostBody = {
+      folioTheme, pdfUrl, sections,
       rawContent: rewrittenMarkdown,
       headings,
       aiSummary,
@@ -868,6 +888,8 @@ async function buildContent() {
     });
     category.postCount += 1;
   }
+
+  pdf?.compile();
 
   posts.sort((a, b) => {
     const timeA = a.publishedAt ? new Date(a.publishedAt).getTime() : 0;

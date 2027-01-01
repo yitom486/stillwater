@@ -92,7 +92,12 @@ export interface ContentPost {
   readingTime: number;
 }
 
+export type FolioTheme = "literary" | "technical" | "academic";
+
 export interface PostBody {
+  folioTheme: FolioTheme | null;
+  pdfUrl: string | null;
+  sections: Record<string, string>;
   headings: TocHeading[];
   rawContent: string;
   aiSummary: PostAiSummary | null;

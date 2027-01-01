@@ -1,5 +1,5 @@
 /*
- * Folio 0.1.0 · src/styles.css · vendored for the single-essay preview.
+ * Folio 0.1.0 · src/styles.css · base styles with Stillwater theme bindings.
  * Only the .folio wrapper opts in. No JS or build-time download.
  *
  * MIT License
@@ -149,4 +149,83 @@
   .folio :is(h1,h2,h3,h4) { break-after: avoid }
   .folio :is(blockquote,pre,img,tr) { break-inside: avoid }
   .folio pre { white-space: pre-wrap }
+}
+
+/* Stillwater theme bindings. Keep host code blocks, diagrams and MDX widgets. */
+.post-sheet[data-layout="literary"] { max-width: 45rem }
+.post-sheet[data-layout="academic"] { max-width: 47rem }
+.post-sheet[data-layout="academic"] > header h1 { text-align:center; text-wrap:balance }
+.post-sheet[data-layout="technical"] > header h1 { font-family:var(--font-sans); text-wrap:balance }
+.folio[data-folio-theme] {
+  --folio-offset:7rem;
+  --folio-serif:var(--font-serif);
+  --folio-sans:var(--font-sans);
+  --folio-heading:var(--foreground);
+  --folio-ink:color-mix(in srgb,var(--foreground) 94%,var(--background));
+  --folio-muted:color-mix(in srgb,var(--foreground) 72%,var(--background));
+  --folio-border:var(--border);
+}
+.folio[data-folio-theme="literary"] {
+  --folio-accent:#98452c; --folio-wash:#f6eee7;
+  --folio-size:clamp(1.0625rem,1rem + .21vw,1.1875rem);
+  line-height:2.03; letter-spacing:.02em;
+}
+.folio[data-folio-theme="literary"] > p { margin-block:1.28em; text-align:justify }
+.folio[data-folio-theme="literary"] > blockquote {
+  border-left-width:1px; padding-left:1.35em; letter-spacing:.035em;
+}
+.folio[data-folio-theme="literary"] > h2::before { width:1.7em; height:1px }
+.folio[data-folio-theme="technical"] {
+  --folio-accent:#195ba6; --folio-wash:#e9f2fc;
+  --folio-size:clamp(1rem,.92rem + .24vw,1.1rem);
+  font-family:var(--f-sans); line-height:1.8; letter-spacing:0;
+}
+.folio[data-folio-theme="technical"] > :is(h1,h2,h3,h4) {
+  font-family:var(--f-sans); letter-spacing:-.01em;
+}
+.folio[data-folio-theme="technical"] > h2 {
+  border-top:1px solid var(--f-rule); padding-top:1.2em; margin-top:2.3em; font-size:1.35em;
+}
+.folio[data-folio-theme="technical"] > h2:first-child { border:0; padding-top:0 }
+.folio[data-folio-theme="technical"] > h2::before,
+.folio[data-folio-theme="academic"] > h2::before { content:none }
+.folio[data-folio-theme="technical"] :is(p,li,td,h2,h3) > code { color:var(--f-accent) }
+.folio[data-folio-theme="technical"] .tm-code { line-height:1.7; font-size:.85em }
+.folio[data-folio-theme="academic"] {
+  --folio-accent:#166358; --folio-wash:#eaf3f0;
+  --folio-size:clamp(1.03125rem,.98rem + .18vw,1.125rem);
+  line-height:1.84; letter-spacing:0;
+}
+.folio[data-folio-theme="academic"] > p { text-align:justify; margin-block:.9em }
+.folio[data-folio-theme="academic"] > p + p:not(:has(img)) { text-indent:2em }
+.folio[data-folio-theme="academic"] > h2 {
+  padding:0 0 .46em; border-bottom:1px solid var(--f-rule); margin-top:2.2em; font-size:1.32em;
+}
+.folio[data-folio-theme="academic"] > h3 { font-size:1.14em; margin-top:1.75em }
+.folio[data-folio-theme="academic"] :where(table):not(:where(.not-prose *,[data-slot])) {
+  border-block:1.5px solid var(--f-head); font-family:var(--f-serif);
+}
+.folio[data-folio-theme="academic"] :where(th):not(:where(.not-prose *,[data-slot])) { border-bottom:1px solid var(--f-head); background:none }
+.folio[data-folio-theme="academic"] :where(td):not(:where(.not-prose *,[data-slot])) { border:0 }
+.folio[data-folio-theme="academic"] .katex-display { margin-block:1.45em; text-indent:0 }
+.folio[data-folio-theme] > :first-child { margin-top:0 }
+.folio[data-folio-theme] .tm-code { white-space:pre; overflow-x:auto; letter-spacing:0 }
+.folio[data-folio-theme] .tm-code code { padding:0; font-size:inherit }
+.folio[data-folio-theme] pre { max-width:100%; overflow-x:auto }
+.dark .folio[data-folio-theme="literary"] { --folio-accent:#eab592; --folio-wash:#322b27 }
+.dark .folio[data-folio-theme="technical"] { --folio-accent:#9ac9ff; --folio-wash:#1b2b40 }
+.dark .folio[data-folio-theme="academic"] { --folio-accent:#90d9c8; --folio-wash:#1b302b }
+@media (max-width:640px) {
+  .folio[data-folio-theme="literary"] { line-height:1.95; letter-spacing:.008em }
+  .folio[data-folio-theme] > h2 { font-size:1.25em }
+  .post-sheet[data-layout] > header h1 { overflow-wrap:anywhere }
+}
+
+.folio[data-folio-theme] > :is(h1,h2,h3,h4,h5,h6)[data-section]::before {
+  content:attr(data-section); position:static; display:inline;
+  width:auto; height:auto; margin-right:.65em; color:var(--f-accent);
+  font-size:.9em; font-variant-numeric:tabular-nums; background:transparent;
+}
+.folio[data-folio-theme="technical"] > :is(h1,h2,h3,h4,h5,h6)[data-section]::before {
+  font:600 .73em/1.5 var(--font-mono); letter-spacing:.025em;
 }

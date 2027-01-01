@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, BookOpen, Copy, List } from "lucide-react";
+import { ArrowUp, BookOpen, Copy, Download, List } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import Link from "@/components/compat/app-link";
@@ -35,6 +35,7 @@ interface MobileReadingDockProps {
   markdown?: string;
   /** Optional clean reader mode URL for mobile quick open. */
   readerHref?: string;
+  pdfHref?: string | null;
 }
 
 const RING_RADIUS = 20;
@@ -51,6 +52,7 @@ export function MobileReadingDock({
   alwaysVisible = false,
   markdown,
   readerHref,
+  pdfHref,
 }: MobileReadingDockProps) {
   const { t } = useSiteLocale();
   const [open, setOpen] = useState(false);
@@ -64,7 +66,7 @@ export function MobileReadingDock({
 
   const hasOutline = outlineItems.length >= 2;
   const hasSeries = seriesPosts.length >= 2;
-  const hasQuickActions = Boolean(markdown || readerHref);
+  const hasQuickActions = Boolean(markdown || readerHref || pdfHref);
   const [tab, setTab] = useState<"outline" | "series">(
     hasOutline ? "outline" : "series",
   );
@@ -337,7 +339,17 @@ export function MobileReadingDock({
           )}
 
           {hasQuickActions && (
-            <div className="flex shrink-0 items-center gap-2 border-t border-border/60 px-5 pt-3 md:hidden">
+            <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-border/60 px-4 pt-3 md:hidden">
+              {pdfHref && (
+                <Button
+                  variant="outline" size="sm" className="h-9 gap-1.5 rounded-xl text-xs"
+                  nativeButton={false}
+                  render={<a href={pdfHref} download aria-label={t.post.downloadPdf} />}
+                >
+                  <Download className="size-3.5" aria-hidden="true" />
+                  PDF
+                </Button>
+              )}
               {markdown && (
                 <Button
                   variant="outline"
