@@ -86,6 +86,7 @@ export interface SiteDictionary {
     copyMarkdown: string;
     viewMarkdown: string;
     readerMode: string;
+    downloadPdf: string;
     readerModeAi: string;
     previous: string;
     next: string;
@@ -255,6 +256,7 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       copyMarkdown: "复制 Markdown",
       viewMarkdown: "查看纯 Markdown",
       readerMode: "分段阅读",
+      downloadPdf: "下载 PDF",
       readerModeAi: "分段阅读（AI 友好）",
       previous: "上一篇",
       next: "下一篇",
@@ -430,6 +432,7 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       copyMarkdown: "Copy Markdown",
       viewMarkdown: "View raw Markdown",
       readerMode: "Reader view",
+      downloadPdf: "Download PDF",
       readerModeAi: "Reader view (AI-friendly)",
       previous: "Previous",
       next: "Next",
@@ -608,6 +611,7 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       copyMarkdown: "Markdown をコピー",
       viewMarkdown: "生 Markdown を開く",
       readerMode: "リーダー表示",
+      downloadPdf: "PDF をダウンロード",
       readerModeAi: "リーダー表示（AI 向け）",
       previous: "前の記事",
       next: "次の記事",
@@ -784,6 +788,7 @@ const DICTIONARIES: Record<SiteLocale, SiteDictionary> = {
       copyMarkdown: "Markdown 복사",
       viewMarkdown: "원본 Markdown 보기",
       readerMode: "읽기 모드",
+      downloadPdf: "PDF 다운로드",
       readerModeAi: "읽기 모드 (AI 친화)",
       previous: "이전 글",
       next: "다음 글",

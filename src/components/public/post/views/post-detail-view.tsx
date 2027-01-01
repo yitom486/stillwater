@@ -1,9 +1,5 @@
 import { RelatedProjects } from "@/components/public/projects/related-content";
-import { useMemo } from "react";
-import { docsMarkdownExtensions } from "@tanstack/markdown/extensions/docs";
-import { parseMarkdown } from "@tanstack/markdown/parser";
-import { stripLeadingMarkdownHeading } from "@/lib/markdown/leading-heading";
-import { ArrowLeft, ArrowRight, BookOpen } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Download } from "lucide-react";
 import Image from "@/components/compat/app-image";
 import Link from "@/components/compat/app-link";
 import { PostMetricsBar } from "@/components/post-metrics-bar";
@@ -45,11 +41,6 @@ export function PostDetailView({ post }: PostDetailViewProps) {
     : getSafeImageUrl(post.coverMedia, "xlarge") ||
       getThumbnailUrl(post.coverMediaId, "xlarge");
   const toc = post.headings;
-  const document = useMemo(() => post.usesMdxModule ? null :
-    parseMarkdown(stripLeadingMarkdownHeading(post.rawContent), {
-      extensions: docsMarkdownExtensions(),
-      allowHtml: true,
-    }), [post.rawContent, post.usesMdxModule]);
   const category = post.category;
 
   const seriesPosts = sortSeriesPosts(
@@ -119,8 +110,17 @@ export function PostDetailView({ post }: PostDetailViewProps) {
           </Breadcrumb>
 
           <div className="hidden shrink-0 items-center gap-2 md:flex">
+            {post.pdfUrl && (
+              <Button
+                variant="outline" size="sm" className="gap-2" nativeButton={false}
+                render={<a href={post.pdfUrl} download={`${post.title}.pdf`} aria-label={t.post.downloadPdf} />}
+              >
+                <Download className="size-3.5" aria-hidden="true" />
+                PDF
+              </Button>
+            )}
             <CopyPageMenu
-              markdown={post.rawContent}
+              copySlug={post.slug}
               markdownHref={markdownHref}
               readerHref={readerHref}
             />
@@ -150,7 +150,7 @@ export function PostDetailView({ post }: PostDetailViewProps) {
           )}
 
           <div className="min-w-0">
-            <article className="mx-auto w-full min-w-0 max-w-[50rem]">
+            <article className="post-sheet mx-auto w-full min-w-0 max-w-[50rem]" data-layout={post.folioTheme ?? undefined}>
               <header
                 className={
                   coverUrl
@@ -227,8 +227,10 @@ export function PostDetailView({ post }: PostDetailViewProps) {
 
               <PostContent
                 slug={post.slug}
+                folioTheme={post.folioTheme}
+                sections={post.sections}
                 usesMdxModule={post.usesMdxModule}
-                tanstackDocument={document}
+                document={post.document}
               />
 
               <RelatedProjects post={post} />
@@ -287,7 +289,8 @@ export function PostDetailView({ post }: PostDetailViewProps) {
         postType={postType}
         currentSlug={currentSlug}
         categoryName={category.name}
-        markdown={post.rawContent}
+        copySlug={post.slug}
+        pdfHref={post.pdfUrl}
         readerHref={readerHref}
       />
     </div>

@@ -45,6 +45,97 @@ bun run preview            # 本地预览构建后的 Worker
 bun run deploy             # 使用 cf CLI 部署到 Cloudflare Workers
 ```
 
+## Folio 排版与 PDF
+
+普通文章仅在构建时用 TanStack 解析一次。`scripts/folio-document.ts` 将结果转换为 Folio v1 文档。目录、编号、React 正文和 PDF 都来自这棵树。网页直接渲染节点并复用代码复制、Mermaid、图片和公式组件。MDX、独立 HTML 阅读器和项目指南保留各自的渲染路径。
+
+每篇文章的正文快照存放在 `src/content-generated/bodies`。原文另存于 `src/content-generated/sources`，复制、订阅和原文导出时才读取。正文渲染不再需要 Markdown 字符串。插图与后续居中图注合并，独立题记保留居中。中英文间距、标点禁则、成对破折号与省略号在显示时处理，代码与原文保持不变。
+
+在文章或栏目 `index.md` 的 YAML 中加入以下配置即可选择主题。
+
+```yaml
+folio_theme: academic
+```
+
+覆盖顺序为单篇文章、栏目配置、内置栏目映射、文章类型。输入无效的主题名会在构建时报出文件位置。
+
+| 主题 | 默认栏目 |
+| --- | --- |
+| `literary` 文学 | 人间世、三十题记、比特漫笔，其余随笔 |
+| `technical` 技术 | FastAPI、Django、Next.js，其余技术文章 |
+| `academic` 学术 | 数海拾贝、RL 奥德赛 |
+
+### 公式、图表和文献
+
+以下示例中，正文可以先引用后面的公式。学术主题默认给独立公式编号。显式设置 `number_equations: false` 后，仅标有标签的公式参与编号。行内公式不编号。
+
+```md
+---
+folio_theme: academic
+references:
+  little:
+    author: John D. C. Little
+    title: "A Proof for the Queuing Formula: L = λW"
+    year: 1961
+    doi: 10.1287/opre.9.3.383
+---
+
+参见 [@sec:law] 中的 [@eq:little] 和原论文 [@little]。
+
+## 利特尔定律 {#sec:law}
+
+$$
+L = \lambda W
+$$
+{#eq:little}
+```
+
+标题末尾写 `{#sec:key}`。图片或表格后空一行，单独写 `{#fig:key}` 或 `{#tbl:key}`。用 `[@fig:key]`、`[@tbl:key]` 引用。全篇标签须唯一。图、表、公式分别计数。代码和已有链接中的示例不会被改写。
+
+`references` 中每项可用标题字符串，也可提供 `title`、`author`、`publisher`、`year`、`doi`、`url`。多项引用可写成 `[@first; @second]`。文献按首次出现编号，重复引用复用同一条，未引文献不展示。缺失引用、重复标签、标签位置错误和非 HTTP(S) 文献链接都会使构建失败。网页和 PDF 各自使用文档树中的编号与链接。现阶段支持顺序编码，未接入 BibTeX 或 CSL。
+
+### 网页与 PDF 构建
+
+`bun run build:pdf` 会在 Vite 打包前为可见的普通 Markdown 生成 `public/content-pdf/<slug>.pdf`。本地请在 Python 3.12 虚拟环境中安装 `typst==0.15.2`，系统安装 Noto CJK 和 DejaVu 字体。带公式的文章首次编译需要下载 Typst 的 `@preview/mitex:0.2.7`。仅运行 `bun run build` 或 `bun run dev` 会清理历史 PDF 并隐藏下载入口。运行 `bunx vite preview` 可预览已生成的生产构建。
+
+```sh
+bun run build:pdf
+bun run typecheck
+node scripts/check-build.mjs --pdf
+FOLIO_TEST_PDF=1 bun test scripts
+```
+
+### PDF 导出选项
+
+在 [folio.config.ts](./folio.config.ts) 里设置全站默认值。栏目 `index.md` 和单篇文章可在 YAML 头部添加以下字段。构建时按字段合并，优先级依次为文章、栏目、全站。修改后重新运行 `bun run build:pdf`，网页的交互式图表和原始 Markdown 不受影响。
+
+```yaml
+folio_pdf:
+  mermaid: render
+  diagramWidth: 96
+  codeKeepLines: 14
+```
+
+- `mermaid` 默认 `render`。渲染失败时构建中止，并指明文章和图表序号。`auto` 会发出警告并保留失败图的源码。`source` 直接排印源码。
+- `diagramWidth` 是版心宽度的百分比上限，接受 25 到 100 的整数。纵向长图会按高度进一步缩小。
+- `codeKeepLines` 是尽量保持在同一页的代码行数，接受 0 到 100 的整数。超过行数或实测高度超过 90 mm 时允许分页。设为 0 时所有代码块均可分页。列表和代码前以冒号结尾的引导段会尽量跟随后文。
+
+只有需要生成图表时才会启动本地 Chromium。构建器会查找 Playwright Chromium 或已安装的 Chrome，也可通过环境变量 `FOLIO_CHROMIUM` 指向浏览器可执行文件。CI 使用运行器的 Chrome。未安装浏览器的开发机可执行 `bunx playwright-core install chromium`。同一批文档的相同图表只渲染一次。浏览器离线运行，使用本地 Mermaid 生成高分辨率 PNG，临时资源在构建结束时清理。
+
+### 选择打印模板
+
+公共 CI 与部署默认运行 `scripts/post-print.typ`，不需要私有仓库凭据。直接接入 Folio 可使用源码，或安装带 `@yitom/folio/pdf` 入口的本地包。源码目录先执行 `npm ci`。这两种接入都复用同一份文档、章节编号和导出配置。两种模板的分页可能不同。
+
+```sh
+# 直接使用已安装依赖的 Folio 源码
+FOLIO_ROOT=../Folio bun run build:pdf
+
+# 已安装 Folio 本地包时，使用包的 PDF 入口
+FOLIO_ROOT=@yitom/folio bun run build:pdf
+```
+
+只有实际输出的文件才提供下载。MDX、启用 JSX 的 Markdown 和独立 HTML 不导出。普通 Markdown 里的数学公式进入同一份文档，网页使用 KaTeX，打印使用 MiTeX。打印时仅使用站内构建生成的本地插图，外部图片保留替代文字，Mermaid 按导出选项处理。下载目录每次构建都会重建，不保留撤稿或转为隐藏的文章。
+
 ## 造物文档
 
 站内短导读放在 `src/project-guides/<项目>/<章节 ID>.md`。章节顺序、标题和公开来源由 `src/config/products.ts` 中的 `documents` 指定。同步只读取四个项目的 `master` 分支，每个项目固定到一次提交。

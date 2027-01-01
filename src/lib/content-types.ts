@@ -1,3 +1,5 @@
+import type { FolioDocument } from "./folio-document";
+
 export type PostType = "articles" | "ideas";
 
 export type PostStatus = "draft" | "published";
@@ -92,9 +94,14 @@ export interface ContentPost {
   readingTime: number;
 }
 
+export type FolioTheme = "literary" | "technical" | "academic";
+
 export interface PostBody {
+  document: FolioDocument | null;
+  folioTheme: FolioTheme | null;
+  pdfUrl: string | null;
+  sections: Record<string, string>;
   headings: TocHeading[];
-  rawContent: string;
   aiSummary: PostAiSummary | null;
 }
 

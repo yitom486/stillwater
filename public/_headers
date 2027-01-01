@@ -18,3 +18,8 @@
 
 /project-guides.sha256
   Cache-Control: public, max-age=0, must-revalidate
+
+/content-pdf/*
+  Content-Disposition: attachment
+  X-Content-Type-Options: nosniff
+  Cache-Control: public, max-age=0, must-revalidate

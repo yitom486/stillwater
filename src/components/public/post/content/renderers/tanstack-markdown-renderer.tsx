@@ -6,10 +6,7 @@ import { Markdown, type MarkdownComponents } from "@tanstack/markdown/react";
 import { MermaidDiagram } from "@/components/public/mdx/components/mermaid-diagram";
 import { CopyButton } from "@/components/public/mdx/utils/copy-button";
 import { cn } from "@/lib/utils";
-import {
-  highlightMarkdownCode,
-  normalizeCodeLanguage,
-} from "@/lib/markdown/highlight";
+import { highlightMarkdownCode, normalizeCodeLanguage } from "@/lib/markdown/highlight";
 
 interface TanStackMarkdownRendererProps {
   document: MarkdownDocument;
@@ -44,7 +41,7 @@ function extractCodeElement(children: React.ReactNode) {
  * - Mermaid 分支
  * - 代码块工具栏与复制
  */
-function MarkdownPre({
+export function MarkdownPre({
   children,
   className,
   "data-lang": dataLang,
@@ -52,9 +49,7 @@ function MarkdownPre({
   ...props
 }: MarkdownPreProps) {
   const { code, className: codeClassName } = extractCodeElement(children);
-  const language = normalizeCodeLanguage(
-    dataLang || codeClassName.replace("language-", ""),
-  );
+  const language = normalizeCodeLanguage(dataLang || codeClassName.replace("language-", ""));
   const languageLabel = language === "plaintext" ? "text" : language;
 
   if (!code) {
@@ -85,35 +80,21 @@ function MarkdownPre({
         <CopyButton code={code} />
       </div>
 
-      <pre
-        className="tm-code overflow-x-auto p-4 text-[13px] leading-7"
-        data-lang={language}
-      >
+      <pre className="tm-code overflow-x-auto p-4 text-[13px] leading-7" data-lang={language}>
         {highlighted ? (
           <code
-            className={cn(
-              "language-" + language,
-              "bg-transparent p-0 text-inherit",
-            )}
+            className={cn("language-" + language, "bg-transparent p-0 text-inherit")}
             dangerouslySetInnerHTML={{ __html: highlighted }}
           />
         ) : (
-          <code className={cn("language-" + language, "bg-transparent p-0")}>
-            {code}
-          </code>
+          <code className={cn("language-" + language, "bg-transparent p-0")}>{code}</code>
         )}
       </pre>
     </div>
   );
 }
 
-function MarkdownImage({
-  src,
-  alt,
-  title,
-  width,
-  height,
-}: React.ComponentPropsWithoutRef<"img">) {
+export function MarkdownImage({ src, alt, title, width, height }: React.ComponentPropsWithoutRef<"img">) {
   if (!src) return null;
 
   return (
@@ -129,24 +110,24 @@ function MarkdownImage({
   );
 }
 
-function MarkdownLink({
-  href,
-  children,
-  ...props
-}: React.ComponentPropsWithoutRef<"a">) {
+export function MarkdownLink({ href, children, ...props }: React.ComponentPropsWithoutRef<"a">) {
   const external = Boolean(href && /^https?:\/\//i.test(href));
 
   return (
     <a
       {...props}
       href={href}
-      {...(external
-        ? { target: "_blank", rel: "nofollow noopener noreferrer" }
-        : {})}
+      {...(external ? { target: "_blank", rel: "nofollow noopener noreferrer" } : {})}
     >
       {children}
     </a>
   );
+}
+
+function heading(tag: "h1" | "h2" | "h3" | "h4" | "h5" | "h6") {
+  return function SectionHeading(props: React.ComponentPropsWithoutRef<"h2">) {
+    return React.createElement(tag, { className: "scroll-mt-28", ...props });
+  };
 }
 
 const markdownComponents: MarkdownComponents = {
@@ -158,12 +139,12 @@ const markdownComponents: MarkdownComponents = {
       <table className="my-0" {...props} />
     </div>
   ),
-  h1: (props) => <h1 className="scroll-mt-28" {...props} />,
-  h2: (props) => <h2 className="scroll-mt-28" {...props} />,
-  h3: (props) => <h3 className="scroll-mt-28" {...props} />,
-  h4: (props) => <h4 className="scroll-mt-28" {...props} />,
-  h5: (props) => <h5 className="scroll-mt-28" {...props} />,
-  h6: (props) => <h6 className="scroll-mt-28" {...props} />,
+  h1: heading("h1"),
+  h2: heading("h2"),
+  h3: heading("h3"),
+  h4: heading("h4"),
+  h5: heading("h5"),
+  h6: heading("h6"),
 };
 
 export function TanStackMarkdownRenderer({

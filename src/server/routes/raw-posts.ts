@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { getPostBySlug, isPostType } from "@/lib/content";
 import { toPortableMarkdown } from "@/lib/markdown/export";
 import { stripLeadingMarkdownHeading } from "@/lib/markdown/leading-heading";
-import { loadPostBody } from "@/lib/post-body";
+import { loadPostSource } from "@/lib/post-source";
 import type { WorkerEnv } from "../types";
 
 export const rawPostRoutes = new Hono<{ Bindings: WorkerEnv }>()
@@ -21,7 +21,7 @@ export const rawPostRoutes = new Hono<{ Bindings: WorkerEnv }>()
 
     const post = getPostBySlug(postType, suffix ? slug.slice(0, -suffix[0].length) : slug);
     if (!post) return c.notFound();
-    const { rawContent } = await loadPostBody(post.slug);
+    const { rawContent } = await loadPostSource(post.slug);
     const body = stripLeadingMarkdownHeading(
       post.usesMdxModule ? toPortableMarkdown(rawContent) : rawContent,
     );

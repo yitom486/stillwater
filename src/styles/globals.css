@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./folio.css";
 @plugin "tailwindcss-animate";
 @plugin "@tailwindcss/typography";
 @plugin "tailwind-scrollbar";

@@ -1,7 +1,8 @@
 "use client";
 
-import { ArrowUp, BookOpen, Copy, List } from "lucide-react";
+import { ArrowUp, BookOpen, Copy, Download, List } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { copyPostSource } from "@/lib/post-source";
 import { toast } from "sonner";
 import Link from "@/components/compat/app-link";
 import { Button } from "@/components/ui/button";
@@ -31,10 +32,10 @@ interface MobileReadingDockProps {
   onBackToTop?: () => void;
   /** Show on all screen sizes (e.g. fullpage HTML mode without desktop sidebars). */
   alwaysVisible?: boolean;
-  /** Optional raw markdown for quick mobile copy action. */
-  markdown?: string;
+  copySlug?: string;
   /** Optional clean reader mode URL for mobile quick open. */
   readerHref?: string;
+  pdfHref?: string | null;
 }
 
 const RING_RADIUS = 20;
@@ -49,8 +50,9 @@ export function MobileReadingDock({
   onSelectHeading,
   onBackToTop,
   alwaysVisible = false,
-  markdown,
+  copySlug,
   readerHref,
+  pdfHref,
 }: MobileReadingDockProps) {
   const { t } = useSiteLocale();
   const [open, setOpen] = useState(false);
@@ -64,7 +66,7 @@ export function MobileReadingDock({
 
   const hasOutline = outlineItems.length >= 2;
   const hasSeries = seriesPosts.length >= 2;
-  const hasQuickActions = Boolean(markdown || readerHref);
+  const hasQuickActions = Boolean(copySlug || readerHref || pdfHref);
   const [tab, setTab] = useState<"outline" | "series">(
     hasOutline ? "outline" : "series",
   );
@@ -121,9 +123,9 @@ export function MobileReadingDock({
   const dashOffset = RING_CIRCUMFERENCE * (1 - progress);
 
   const handleCopyMarkdown = async () => {
-    if (!markdown) return;
+    if (!copySlug) return;
     try {
-      await navigator.clipboard.writeText(markdown);
+      await copyPostSource(copySlug);
       toast.success(t.ideas.copied);
       setOpen(false);
     } catch {
@@ -337,8 +339,18 @@ export function MobileReadingDock({
           )}
 
           {hasQuickActions && (
-            <div className="flex shrink-0 items-center gap-2 border-t border-border/60 px-5 pt-3 md:hidden">
-              {markdown && (
+            <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-border/60 px-4 pt-3 md:hidden">
+              {pdfHref && (
+                <Button
+                  variant="outline" size="sm" className="h-9 gap-1.5 rounded-xl text-xs"
+                  nativeButton={false}
+                  render={<a href={pdfHref} download aria-label={t.post.downloadPdf} />}
+                >
+                  <Download className="size-3.5" aria-hidden="true" />
+                  PDF
+                </Button>
+              )}
+              {copySlug && (
                 <Button
                   variant="outline"
                   size="sm"

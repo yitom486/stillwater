@@ -73,9 +73,10 @@ test("build excludes private files before copying assets and removes stale outpu
   assert.match(data, /\/posts\/ideas\/live/);
   assert.match(data, /"name": "B"/);
   assert.match(get("public/content-html/page.html"), /href="\/posts\/ideas\/live"/);
-  assert.match(get("src/content-generated/bodies/live.json"), /PUBLIC_BODY.*\/content-media\/open-/);
+  assert.match(get("src/content-generated/sources/live.json"), /PUBLIC_BODY.*\/content-media\/open-/);
   assert.equal(get("public/next-publication.txt"), String(Date.parse("2098-12-31T16:00:00Z") / 1000));
   const files = (sub: string) => readdirSync(path.join(dir, sub)).sort();
+  assert.deepEqual(files("src/content-generated/sources"), ["live.json", "page.json"]);
   assert.deepEqual(files("src/content-generated/bodies"), ["live.json", "page.json"]);
   assert.deepEqual(files("src/content-generated/mdx"), ["live.js"]);
   assert.deepEqual(files("public/content-html"), ["page.html"]);
@@ -85,6 +86,7 @@ test("build excludes private files before copying assets and removes stale outpu
   const rebuilt = build();
   assert.equal(rebuilt.status, 0, rebuilt.stderr);
   assert.deepEqual(files("src/content-generated/mdx"), []);
+  assert.deepEqual(files("src/content-generated/sources"), []);
   assert.deepEqual(files("src/content-generated/bodies"), []);
   assert.ok(!existsSync(path.join(dir, "public/content-media")));
   assert.ok(!existsSync(path.join(dir, "public/content-html")));

@@ -1,3 +1,7 @@
+import { compileFolio } from "./folio-document";
+import { summaryMath } from "../src/lib/summary-math";
+import { createPdfPublisher, postPdfOptions } from "./folio-pdf";
+import { sectionLabels, selectTheme } from "./folio-theme";
 import { guideIndex } from "./guide-index";
 import { CLOUD_NOTES, loadNotes, readArticleNote, selectSummary, sourceDigest, summaryInput, summaryPath } from "./generate-ai-summaries";
 import { execFileSync } from "node:child_process";
@@ -55,12 +59,13 @@ const VALID_SORT_ORDERS = new Set<PostSortOrder>([
 const contentRoot = resolveContentRoot();
 const generatedDir = path.resolve("src/content-generated");
 const generatedBodyDir = path.join(generatedDir, "bodies");
+const generatedSourceDir = path.join(generatedDir, "sources");
 const generatedMdxDir = path.join(generatedDir, "mdx");
 const publicMediaDir = path.resolve("public/content-media");
 const publicHtmlDir = path.resolve("public/content-html");
 const cloudNotes = loadNotes(CLOUD_NOTES);
 
-const articleExtensions = docsMarkdownExtensions();
+const articleExtensions = [summaryMath(), ...docsMarkdownExtensions()];
 
 function toPosix(p: string): string {
   return p.split(path.sep).join("/");
@@ -441,12 +446,6 @@ function readGitDates() {
   return history;
 }
 
-function containsMathSyntax(source: string): boolean {
-  const withoutFenced = source.replace(/```[\s\S]*?```/g, "");
-  const withoutInline = withoutFenced.replace(/`[^`\n]*`/g, "");
-  return /\$\$[\s\S]+?\$\$|\$(?!\s)(?:\\.|[^$\\\n])+(?<!\s)\$/.test(withoutInline);
-}
-
 function convertHtmlStyleToJsx(mdx: string): string {
   return mdx.replace(/style="([^"]*)"/g, (_match, styleStr: string) => {
     const styles = styleStr
@@ -655,6 +654,8 @@ async function buildContent() {
     return state.visible;
   });
 
+  rmSync(generatedSourceDir, { recursive: true, force: true });
+  mkdirSync(generatedSourceDir, { recursive: true });
   rmSync(generatedBodyDir, { recursive: true, force: true });
   mkdirSync(generatedBodyDir, { recursive: true });
   rmSync(publicMediaDir, { recursive: true, force: true });
@@ -662,6 +663,7 @@ async function buildContent() {
   rmSync(generatedMdxDir, { recursive: true, force: true });
   mkdirSync(generatedMdxDir, { recursive: true });
 
+  const pdf = await createPdfPublisher(publicMediaDir);
   const sourceToUrl = new Map<string, string>();
   for (const entry of visibleEntries) {
     const slug = String(entry.meta.slug);
@@ -742,6 +744,7 @@ async function buildContent() {
     let rewrittenMarkdown = "";
     let headings: TocHeading[] = [];
     let usesMdxModule = false;
+    let parsedDoc: ReturnType<typeof parseMarkdown> | undefined;
 
     if (isHtmlFile) {
       const rawMode = typeof entry.meta.render_mode === "string" ? entry.meta.render_mode.toLowerCase() : "immersive";
@@ -755,15 +758,12 @@ async function buildContent() {
     } else {
       rewrittenMarkdown = rewriteMarkdownLinksAndImages(entry.body, entry.rel, sourceToUrl);
       const markdownBody = stripLeadingMarkdownHeading(rewrittenMarkdown);
-      const parsedDoc = parseMarkdown(markdownBody, {
-        extensions: articleExtensions,
+      parsedDoc = parseMarkdown(markdownBody, {
+        extensions: enableJsx ? docsMarkdownExtensions() : articleExtensions,
         allowHtml: true,
       });
-      headings = (parsedDoc.headings ?? [])
-        .map((h) => ({ id: h.id, title: h.text, level: h.level }));
-
-      const needsMdxModule = enableJsx || containsMathSyntax(rewrittenMarkdown);
-      if (needsMdxModule) {
+      if (enableJsx) {
+        headings = (parsedDoc.headings ?? []).map((h) => ({ id: h.id, title: h.text, level: h.level }));
         try {
           const prepared = convertHtmlStyleToJsx(markdownBody);
           const compiled = await compile(prepared, {
@@ -830,11 +830,35 @@ async function buildContent() {
       aiSummary = readArticleNote({ filePath, sourceSha256: entry.sourceSha256, ...input })
         ?? selectSummary(input, cloudNotes[slug]);
     }
+    const folioTheme = isHtmlFile ? null : selectTheme(
+      entry.postType, category.slug,
+      indexMap.get(`${entry.postType}/${entry.categoryDir}`)?.meta.folio_theme,
+      entry.meta.folio_theme, entry.rel,
+    );
+    // The same object feeds the body chunk, the outline and both print backends.
+    const publication = folioTheme && !enableJsx && parsedDoc
+      ? compileFolio(parsedDoc, title, {
+          theme: folioTheme,
+          author: typeof entry.meta.author === "string" ? entry.meta.author : "",
+        }, { references: entry.meta.references, number_equations: entry.meta.number_equations })
+      : null;
+    const document = publication?.document ?? null;
+    if (publication) headings = publication.headings;
+    const sections = sectionLabels(headings, folioTheme);
+    const pdfUrl = document ? pdf?.add({
+      slug, document, sections,
+      pdf: postPdfOptions(
+        entry.rel,
+        indexMap.get(`${entry.postType}/${entry.categoryDir}`)?.meta.folio_pdf,
+        entry.meta.folio_pdf,
+      ),
+    }) ?? null : null;
     const body: PostBody = {
-      rawContent: rewrittenMarkdown,
+      folioTheme, pdfUrl, sections, document,
       headings,
       aiSummary,
     };
+    writeFileSync(path.join(generatedSourceDir, `${slug}.json`), JSON.stringify({ rawContent: rewrittenMarkdown }), "utf8");
     writeFileSync(path.join(generatedBodyDir, `${slug}.json`), JSON.stringify(body), "utf8");
 
     posts.push({
@@ -868,6 +892,8 @@ async function buildContent() {
     });
     category.postCount += 1;
   }
+
+  await pdf?.compile();
 
   posts.sort((a, b) => {
     const timeA = a.publishedAt ? new Date(a.publishedAt).getTime() : 0;
@@ -915,7 +941,7 @@ export const CONTENT_POSTS: ContentPost[] = summaries.map(post => ({
 
   const htmlCount = posts.filter((p) => p.format === "html").length;
   console.log(
-    `[stillwater] Built ${posts.length} published posts (${mdxCount} MDX/math, ${htmlCount} HTML) across ${categories.length} active categories from ${contentRoot}`,
+    `[stillwater] Built ${posts.length} published posts (${mdxCount} MDX, ${htmlCount} HTML) across ${categories.length} active categories from ${contentRoot}`,
   );
 }
 

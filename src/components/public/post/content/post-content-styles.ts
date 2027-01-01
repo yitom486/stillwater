@@ -1,3 +1,5 @@
+import type { FolioTheme } from "@/lib/content-types";
+
 export const ARTICLE_BASE_CLASSNAME = `
   prose prose-base sm:prose-lg dark:prose-invert min-w-0 max-w-none max-w-full break-words
   leading-[1.9] text-foreground/90
@@ -12,9 +14,8 @@ export const ARTICLE_BASE_CLASSNAME = `
   prose-img:border prose-img:border-border/70 prose-img:shadow-none
 `.trim();
 
-export function getArticleClassName(customClassName?: string): string {
-  if (!customClassName) {
-    return ARTICLE_BASE_CLASSNAME;
-  }
-  return `${ARTICLE_BASE_CLASSNAME} ${customClassName}`;
+// Project documentation has no theme and retains the existing prose renderer.
+export function getArticleClassName(customClassName?: string, theme?: FolioTheme | null): string {
+  const base = theme ? "folio min-w-0 max-w-full break-words" : ARTICLE_BASE_CLASSNAME;
+  return customClassName ? `${base} ${customClassName}` : base;
 }
