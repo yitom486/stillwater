@@ -105,13 +105,36 @@ node scripts/check-build.mjs --pdf
 FOLIO_TEST_PDF=1 bun test scripts
 ```
 
-公共 CI 与部署默认运行 `scripts/post-print.typ`。模板从正文快照读取内容，独立接收图片映射、链接映射和章节编号，无需跨仓库凭据。已获授权的环境可将 `FOLIO_ROOT` 指向包含 `src/publication.ts` 并已安装依赖的 Folio 源码根目录。此时 `preparePublication` 直接接管同一份文档，仅切换打印模板。两套模板的分页可能不同。SDK 和 Typst 仅在构建时执行。
+### PDF 导出选项
 
-```sh
-FOLIO_ROOT=../Folio bun run build:pdf
+在 [folio.config.ts](./folio.config.ts) 里设置全站默认值。栏目 `index.md` 和单篇文章可在 YAML 头部添加以下字段。构建时按字段合并，优先级依次为文章、栏目、全站。修改后重新运行 `bun run build:pdf`，网页的交互式图表和原始 Markdown 不受影响。
+
+```yaml
+folio_pdf:
+  mermaid: render
+  diagramWidth: 96
+  codeKeepLines: 14
 ```
 
-只有实际输出的文件才提供下载。MDX、启用 JSX 的 Markdown 和独立 HTML 不导出。普通 Markdown 里的数学公式进入同一份文档，网页使用 KaTeX，打印使用 MiTeX。打印时仅使用站内构建生成的本地插图，外部图片保留替代文字，Mermaid 保留源代码。下载目录每次构建都会重建，不保留撤稿或转为隐藏的文章。
+- `mermaid` 默认 `render`。渲染失败时构建中止，并指明文章和图表序号。`auto` 会发出警告并保留失败图的源码。`source` 直接排印源码。
+- `diagramWidth` 是版心宽度的百分比上限，接受 25 到 100 的整数。纵向长图会按高度进一步缩小。
+- `codeKeepLines` 是尽量保持在同一页的代码行数，接受 0 到 100 的整数。超过行数或实测高度超过 90 mm 时允许分页。设为 0 时所有代码块均可分页。列表和代码前以冒号结尾的引导段会尽量跟随后文。
+
+只有需要生成图表时才会启动本地 Chromium。构建器会查找 Playwright Chromium 或已安装的 Chrome，也可通过环境变量 `FOLIO_CHROMIUM` 指向浏览器可执行文件。CI 使用运行器的 Chrome。未安装浏览器的开发机可执行 `bunx playwright-core install chromium`。同一批文档的相同图表只渲染一次。浏览器离线运行，使用本地 Mermaid 生成高分辨率 PNG，临时资源在构建结束时清理。
+
+### 选择打印模板
+
+公共 CI 与部署默认运行 `scripts/post-print.typ`，不需要私有仓库凭据。直接接入 Folio 可使用源码，或安装带 `@yitom/folio/pdf` 入口的本地包。源码目录先执行 `npm ci`。这两种接入都复用同一份文档、章节编号和导出配置。两种模板的分页可能不同。
+
+```sh
+# 直接使用已安装依赖的 Folio 源码
+FOLIO_ROOT=../Folio bun run build:pdf
+
+# 已安装 Folio 本地包时，使用包的 PDF 入口
+FOLIO_ROOT=@yitom/folio bun run build:pdf
+```
+
+只有实际输出的文件才提供下载。MDX、启用 JSX 的 Markdown 和独立 HTML 不导出。普通 Markdown 里的数学公式进入同一份文档，网页使用 KaTeX，打印使用 MiTeX。打印时仅使用站内构建生成的本地插图，外部图片保留替代文字，Mermaid 按导出选项处理。下载目录每次构建都会重建，不保留撤稿或转为隐藏的文章。
 
 ## 造物文档
 

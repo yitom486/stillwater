@@ -1,6 +1,6 @@
 import { compileFolio } from "./folio-document";
 import { summaryMath } from "../src/lib/summary-math";
-import { createPdfPublisher } from "./folio-pdf";
+import { createPdfPublisher, postPdfOptions } from "./folio-pdf";
 import { sectionLabels, selectTheme } from "./folio-theme";
 import { guideIndex } from "./guide-index";
 import { CLOUD_NOTES, loadNotes, readArticleNote, selectSummary, sourceDigest, summaryInput, summaryPath } from "./generate-ai-summaries";
@@ -845,7 +845,14 @@ async function buildContent() {
     const document = publication?.document ?? null;
     if (publication) headings = publication.headings;
     const sections = sectionLabels(headings, folioTheme);
-    const pdfUrl = document ? pdf?.add({ slug, document, sections }) ?? null : null;
+    const pdfUrl = document ? pdf?.add({
+      slug, document, sections,
+      pdf: postPdfOptions(
+        entry.rel,
+        indexMap.get(`${entry.postType}/${entry.categoryDir}`)?.meta.folio_pdf,
+        entry.meta.folio_pdf,
+      ),
+    }) ?? null : null;
     const body: PostBody = {
       folioTheme, pdfUrl, sections, document,
       headings,
@@ -886,7 +893,7 @@ async function buildContent() {
     category.postCount += 1;
   }
 
-  pdf?.compile();
+  await pdf?.compile();
 
   posts.sort((a, b) => {
     const timeA = a.publishedAt ? new Date(a.publishedAt).getTime() : 0;

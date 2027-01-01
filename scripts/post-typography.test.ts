@@ -103,8 +103,12 @@ test(
       JSON.parse(readFileSync(path.join(dir, "src/content-generated/bodies", slug + ".json"), "utf8"));
     const downloads = path.join(dir, "public/content-pdf");
     const pub = "status: published";
-    idea("notes/index.md", "folio_theme: academic");
-    idea("notes/live.md", pub + "\nfolio_theme: technical", '# 标题\n\n## 章节\n\n#read("secret")');
+    idea("notes/index.md", "folio_theme: academic\nfolio_pdf: { mermaid: source, codeKeepLines: 8 }");
+    idea(
+      "notes/live.md",
+      pub + "\nfolio_theme: technical\nfolio_pdf: { mermaid: render }",
+      '# 标题\n\n## 章节\n\n#read("secret")\n\n~~~mermaid\nflowchart TD\n A[开始] --> B[完成]\n~~~',
+    );
     idea("notes/interactive.mdx", pub, "<Demo />");
     idea("notes/draft.md", "status: draft");
     idea("notes/later.md", pub + "\ndate: 2099-02-03");
@@ -129,6 +133,16 @@ test(
     assert.deepEqual(body("live").document, web);
     assert.equal(body("live").pdfUrl, "/content-pdf/live.pdf");
     assert.equal(readFileSync(path.join(downloads, "live.pdf")).subarray(0, 5).toString(), "%PDF-");
+    assert.match(readFileSync(path.join(downloads, "live.pdf"), "latin1"), /\/Subtype\s*\/Image/);
+    // Removing the override should disable rendering and leave the reader untouched.
+    idea(
+      "notes/live.md",
+      pub + "\nfolio_theme: technical",
+      '# 标题\n\n## 章节\n\n#read("secret")\n\n~~~mermaid\nflowchart TD\n A[开始] --> B[完成]\n~~~',
+    );
+    build(true);
+    assert.doesNotMatch(readFileSync(path.join(downloads, "live.pdf"), "latin1"), /\/Subtype\s*\/Image/);
+    assert.deepEqual(body("live").document, web);
     idea("notes/live.md", "status: draft");
     build(true);
     assert.ok(!existsSync(downloads));

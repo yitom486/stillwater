@@ -42,23 +42,26 @@
 #show heading.where(level: 2): set text(size: 1.36em)
 #show heading.where(level: 3): set text(size: 1.14em)
 #show raw: set text(font: ("DejaVu Sans Mono", "Noto Sans CJK SC"), size: 8.8pt)
-#show raw.where(block: true): it => block(
-  width: 100%, fill: rgb("f0f5f9"), radius: 3pt, inset: 10pt,
-  breakable: it.text.split("\n").len() > 24,
-  { set par(leading: 0.55em, justify: false); it },
-)
+#show raw.where(block: true): it => context {
+  let body = { set par(leading: 0.55em, justify: false); it }
+  let split = it.text.split("\n").len() > bindings.print.codeKeepLines or measure(body, width: 140mm).height > 90mm
+  block(width: 100%, fill: rgb("f0f5f9"), radius: 3pt, inset: 10pt, breakable: split, body)
+}
 #show table: set text(size: 9.5pt)
 #set table(inset: 5pt, stroke: hairline, fill: (x, y) => if y == 0 { rgb("eaf2f1") })
 
 #let target(n, body) = if "id" in n { [#body#label(bindings.anchors.at(n.id))] } else { body }
 #let render(nodes, top: false) = {
   let previous = none
-  for n in nodes {
+  for (idx, n) in nodes.enumerate() {
     let kind = n.type
     let nested() = render(n.at("children", default: ()))
     if kind == "paragraph" {
       if "id" in n { target(n, block(width: 100%, breakable: false, text(size: 0.92em, nested()))) }
       else if n.at("align", default: "") == "center" { align(center, nested()) }
+      else if idx + 1 < nodes.len() and nodes.at(idx+1).type in ("code","list") and n.children.len() > 0 and n.children.last().at("value", default: "").ends-with(regex("[:：]\\s*$")) {
+        block(sticky: true, width: 100%, nested())
+      }
       else {
         if top and study and previous == "paragraph" { h(2em) }
         nested()
@@ -79,7 +82,11 @@
     else if kind == "emphasis" { emph(nested()) }
     else if kind == "strike" { strike(nested()) }
     else if kind == "inlineCode" { raw(n.value) }
-    else if kind == "code" { raw(n.value, block: true, lang: n.language) }
+    else if kind == "code" {
+      let chart = if lower(n.language) == "mermaid" { bindings.print.diagrams.at(n.value, default: none) }
+      if chart == none { raw(n.value, block: true, lang: n.language) }
+      else { align(center, image(chart.src, width: chart.width * 1%, alt: "Mermaid 图表")) }
+    }
     else if kind == "rule" { align(center, line(length: 18%, stroke: hairline)) }
     else if kind == "link" {
       let url = bindings.links.at(n.href)

@@ -12,14 +12,25 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { pdf as sitePdf } from "../folio.config";
+import { preparePrints, resolvePdfOptions, type PdfOptions, type PrintPlan } from "./print";
+
+export function postPdfOptions(file: string, category: unknown, article: unknown) {
+  try {
+    return resolvePdfOptions(sitePdf, category, article);
+  } catch (error) {
+    throw Error(file + ": " + (error instanceof Error ? error.message : String(error)));
+  }
+}
 export interface PrintPost {
+  pdf?: PdfOptions;
   slug: string;
   document: FolioDocument;
   sections: Record<string, string>;
 }
 
 type ImageResolver = (src: string) => string | undefined;
-type Render = (post: PrintPost, image: ImageResolver) => string;
+type Render = (post: PrintPost, image: ImageResolver, print: PrintPlan) => string;
 
 function absoluteLink(href: string) {
   return /^\/(?!\/)/.test(href) ? new URL(href, "https://ty1547.com").href : href;
@@ -27,16 +38,21 @@ function absoluteLink(href: string) {
 
 // An authorized local build can use Folio's native printer. It receives the
 // exact same v1 document as React, never Markdown or a second parser.
-async function loadRenderer(root: string): Promise<Render> {
-  const file = pathToFileURL(path.resolve(root, "src/publication.ts")).href;
-  const { preparePublication } = await import(file);
-  return ({ document, sections }, image) =>
+async function loadRenderer(root: string) {
+  const file =
+    root === "@yitom/folio" ? root + "/pdf" : pathToFileURL(path.resolve(root, "src/pdf.ts")).href;
+  const { preparePublication, preparePrints: prepare } = await import(file);
+  if (typeof prepare !== "function" || typeof preparePublication !== "function")
+    throw Error("FOLIO_ROOT must provide the Folio PDF API");
+  const render: Render = ({ document, sections }, image, print) =>
     preparePublication(document, { takeOwnership: true }).typst({
       publication: "Stillwater",
       resolveImage: image,
       resolveLink: absoluteLink,
       sections,
+      print,
     });
+  return { render, prepare: prepare as typeof preparePrints };
 }
 
 // Some original illustrations are JPEGs stored in .png files. Typst
@@ -55,7 +71,11 @@ export function pdfAssetName(src: string) {
 
 // Bind resources separately. The template cannot use a raw image path from
 // the document to access the filesystem, and no node is edited for printing.
-export function printBindings({ document, sections }: PrintPost, image: ImageResolver) {
+export function printBindings(
+  { document, sections }: PrintPost,
+  image: ImageResolver,
+  print: PrintPlan = { codeKeepLines: sitePdf.codeKeepLines, diagrams: {} },
+) {
   const anchors = new Map<string, string>();
   const images = new Map<string, string>();
   const links = new Map<string, string>();
@@ -70,6 +90,7 @@ export function printBindings({ document, sections }: PrintPost, image: ImageRes
   return {
     document,
     sections,
+    print,
     anchors: Object.fromEntries(anchors),
     images: Object.fromEntries(images),
     links: Object.fromEntries(links),
@@ -78,9 +99,9 @@ export function printBindings({ document, sections }: PrintPost, image: ImageRes
 
 const template = readFileSync(new URL("./post-print.typ", import.meta.url), "utf8");
 function standalone(stage: string): Render {
-  return (post, image) => {
+  return (post, image, print) => {
     const file = post.slug + ".json";
-    writeFileSync(path.join(stage, file), JSON.stringify(printBindings(post, image)));
+    writeFileSync(path.join(stage, file), JSON.stringify(printBindings(post, image, print)));
     return template.replace('"post.json"', JSON.stringify(file));
   };
 }
@@ -98,13 +119,19 @@ export async function createPdfPublisher(mediaRoot: string) {
       queue.push(post);
       return "/content-pdf/" + post.slug + ".pdf";
     },
-    compile() {
+    async compile() {
       if (!queue.length) return;
       const stage = mkdtempSync(path.resolve(".folio-build-"));
       const result = path.join(stage, "result");
       try {
         mkdirSync(result);
-        const render = sdk ?? standalone(stage);
+        const render = sdk?.render ?? standalone(stage);
+        const plans = await (sdk?.prepare ?? preparePrints)(queue, stage);
+        const total = Array.from(plans.values()).reduce(
+          (n, plan) => n + Object.keys(plan.diagrams).length,
+          0,
+        );
+        console.log("[folio] Prepared " + total + " Mermaid diagrams");
         // Never resolve an arbitrary filesystem path or fetch remote images.
         const image = (src: string) => {
           const name = pdfAssetName(src);
@@ -119,7 +146,10 @@ export async function createPdfPublisher(mediaRoot: string) {
           return stagedName;
         };
         for (const post of queue) {
-          writeFileSync(path.join(stage, post.slug + ".typ"), render(post, image));
+          writeFileSync(
+            path.join(stage, post.slug + ".typ"),
+            render(post, image, plans.get(post.slug)!),
+          );
         }
         // A single interpreter reuses the system font cache across the batch.
         execFileSync(
