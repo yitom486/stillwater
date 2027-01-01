@@ -33,7 +33,13 @@ function inline(nodes: Span[]): ReactNode {
         // Keep the two halves of a Chinese dash or ellipsis on one line.
         if (!/——|……/.test(n.value)) return n.value;
         return n.value.split(/(——|……)/).map((piece, k) =>
-          k % 2 ? <span key={k} className="folio-pair">{piece}</span> : piece,
+          k % 2 ? (
+            <span key={k} className="folio-pair">
+              {piece}
+            </span>
+          ) : (
+            piece
+          ),
         );
       case "break":
         return n.hard ? <br key={i} /> : " ";
@@ -53,7 +59,7 @@ function inline(nodes: Span[]): ReactNode {
         return <del key={i}>{inline(n.children)}</del>;
       case "link":
         return allowed(n.href) ? (
-          <MarkdownLink key={i} href={n.href} title={n.title}>
+          <MarkdownLink key={i} className={n.role && "folio-" + n.role} href={n.href} title={n.title}>
             {inline(n.children)}
           </MarkdownLink>
         ) : (
@@ -95,7 +101,7 @@ export function FolioRenderer({ document, sections, articleClassName }: Props) {
           return tight ? (
             inline(n.children)
           ) : (
-            <p key={i} data-align={n.align}>
+            <p key={i} id={n.id} data-align={n.align}>
               {inline(n.children)}
             </p>
           );
@@ -113,11 +119,20 @@ export function FolioRenderer({ document, sections, articleClassName }: Props) {
               #
             </a>,
           );
+        case "math":
+          return (
+            <div className="folio-formula" id={n.id} key={i}>
+              <Suspense fallback={<span>{n.value}</span>}>
+                <KatexMath latex={n.value} isBlock />
+              </Suspense>
+              {n.number && <span className="folio-eq-number">（{n.number}）</span>}
+            </div>
+          );
         case "rule":
           return <hr key={i} />;
         case "figure":
           return (
-            <figure key={i}>
+            <figure key={i} id={n.id}>
               {picture(n)}
               {n.children.length > 0 && <figcaption>{inline(n.children)}</figcaption>}
             </figure>
@@ -163,8 +178,9 @@ export function FolioRenderer({ document, sections, articleClassName }: Props) {
             );
           });
           return (
-            <div key={i} className="my-7 overflow-x-auto rounded-xl border border-border/70">
+            <div key={i} id={n.id} className="my-7 overflow-x-auto rounded-xl border border-border/70">
               <table className="my-0">
+                {n.number && <caption>表 {n.number}</caption>}
                 <thead>{rows[0]}</thead>
                 <tbody>{rows.slice(1)}</tbody>
               </table>

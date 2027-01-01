@@ -56,15 +56,24 @@ export function pdfAssetName(src: string) {
 // Bind resources separately. The template cannot use a raw image path from
 // the document to access the filesystem, and no node is edited for printing.
 export function printBindings({ document, sections }: PrintPost, image: ImageResolver) {
+  const anchors = new Map<string, string>();
   const images = new Map<string, string>();
   const links = new Map<string, string>();
   function visit(node: DocumentNode) {
+    if ("id" in node && node.id && node.type !== "note" && node.type !== "noteRef")
+      anchors.set(node.id, "target-" + anchors.size);
     if ("src" in node && !images.has(node.src)) images.set(node.src, image(node.src) ?? "");
     if ("href" in node) links.set(node.href, absoluteLink(node.href));
     if ("children" in node) for (const child of node.children) visit(child);
   }
   visit(document);
-  return { document, sections, images: Object.fromEntries(images), links: Object.fromEntries(links) };
+  return {
+    document,
+    sections,
+    anchors: Object.fromEntries(anchors),
+    images: Object.fromEntries(images),
+    links: Object.fromEntries(links),
+  };
 }
 
 const template = readFileSync(new URL("./post-print.typ", import.meta.url), "utf8");

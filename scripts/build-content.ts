@@ -840,7 +840,7 @@ async function buildContent() {
       ? compileFolio(parsedDoc, title, {
           theme: folioTheme,
           author: typeof entry.meta.author === "string" ? entry.meta.author : "",
-        })
+        }, { references: entry.meta.references, number_equations: entry.meta.number_equations })
       : null;
     const document = publication?.document ?? null;
     if (publication) headings = publication.headings;

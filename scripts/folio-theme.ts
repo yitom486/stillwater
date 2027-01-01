@@ -43,6 +43,7 @@ export function sectionLabels(
   const levels: { level: number; number: number }[] = [];
   const labels: [string, string][] = [];
   for (const h of headings) {
+    if (h.id === "folio-bibliography") continue;
     if (h.level > first + (theme === "academic" ? 1 : 0)) continue;
     while (levels.length && levels.at(-1)!.level > h.level) levels.pop();
     if (levels.at(-1)?.level !== h.level) levels.push({ level: h.level, number: 0 });

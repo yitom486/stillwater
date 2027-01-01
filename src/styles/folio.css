@@ -262,3 +262,18 @@
 .folio figure img { display: block; margin-inline: auto }
 .folio figure figcaption { max-width: 38em; margin: .75em auto 0; text-wrap: balance }
 .folio .katex-display { max-width: 100%; overflow-x: auto; text-indent: 0 }
+
+/* Publication anchors stay visible below the reader's fixed toolbar. */
+.folio :is(.folio-formula, figure, .folio-scroll, [id^="folio-"]) { scroll-margin-top: var(--folio-offset, 7rem) }
+.folio .folio-formula { display: flex; align-items: center; gap: .65em; margin-block: 1.25em; text-indent: 0 }
+.folio .folio-formula > :first-child { flex: 1; min-width: 0; overflow-x: auto; margin: 0 }
+.folio .folio-eq-number { font: .88em/1.5 var(--f-serif); color: var(--f-dim); white-space: nowrap }
+.folio a.folio-citation { font: .76em/1 var(--f-sans); vertical-align: .4em; text-decoration: none; margin-inline: .08em }
+.folio a.folio-cross { text-underline-offset: .22em; text-decoration-style: dotted }
+.folio[data-folio-theme] > p[id^="folio-bib-"] { margin: .7em 0; padding-inline-start: 2em; text-indent: -2em; line-height: 1.7; font-size: .93em; text-align: start }
+.folio :is([id^="folio-"], figure):target { background-color: var(--f-wash); outline: 3px solid var(--f-wash) }
+.folio table caption { color: var(--f-dim); padding: .5em; text-align: center }
+@media print {
+  .folio .folio-chapter, .folio .folio-bibliography { break-before: page }
+  .folio .folio-formula, .folio p[id^="folio-bib-"] { break-inside: avoid }
+}

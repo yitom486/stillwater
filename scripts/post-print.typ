@@ -50,13 +50,15 @@
 #show table: set text(size: 9.5pt)
 #set table(inset: 5pt, stroke: hairline, fill: (x, y) => if y == 0 { rgb("eaf2f1") })
 
+#let target(n, body) = if "id" in n { [#body#label(bindings.anchors.at(n.id))] } else { body }
 #let render(nodes, top: false) = {
   let previous = none
   for n in nodes {
     let kind = n.type
     let nested() = render(n.at("children", default: ()))
     if kind == "paragraph" {
-      if n.at("align", default: "") == "center" { align(center, nested()) }
+      if "id" in n { target(n, block(width: 100%, breakable: false, text(size: 0.92em, nested()))) }
+      else if n.at("align", default: "") == "center" { align(center, nested()) }
       else {
         if top and study and previous == "paragraph" { h(2em) }
         nested()
@@ -64,10 +66,10 @@
       }
     } else if kind == "heading" {
       let prefix = bindings.sections.at(n.id, default: "")
-      heading(level: n.level, {
+      target(n, heading(level: n.level, {
         if prefix != "" { text(fill: tone, prefix); h(0.6em) }
         nested()
-      })
+      }))
     } else if kind == "text" {
       show regex("——|……"): it => box(it)
       n.value
@@ -81,7 +83,8 @@
     else if kind == "rule" { align(center, line(length: 18%, stroke: hairline)) }
     else if kind == "link" {
       let url = bindings.links.at(n.href)
-      if url.starts-with(regex("^(https?://|mailto:)")) { link(url, nested()) }
+      if "role" in n and n.href.starts-with("#") { link(label(bindings.anchors.at(n.href.slice(1))), nested()) }
+      else if url.starts-with(regex("^(https?://|mailto:)")) { link(url, nested()) }
       else { nested() }
     } else if kind in ("image", "figure") {
       let src = bindings.images.at(n.src)
@@ -89,14 +92,14 @@
         else { image(src, width: if kind == "image" { 1.2em } else { 100% }, alt: n.alt) }
       if kind == "image" { art }
       else {
-        align(center, block(width: if n.children.len() == 0 { 91% } else { 80% }, breakable: false, {
+        target(n, align(center, block(width: if n.children.len() == 0 { 91% } else { 80% }, breakable: false, {
           art
           if n.children.len() > 0 {
             v(5pt)
             set par(leading: 0.55em, justify: false)
             text(font: sans, size: 9pt, fill: quiet, nested())
           }
-        }))
+        })))
       }
     } else if kind == "quote" {
       block(width: 100%, inset: (x: 12pt, y: 5pt), stroke: (left: 1.5pt + tone), {
@@ -112,13 +115,21 @@
       else { enum(..items, start: n.start, tight: n.tight) }
     } else if kind == "table" {
       let cells = n.children.slice(1).map(row => row.children.map(c => render(c.children))).flatten()
-      table(columns: n.align.len(),
+      if "number" in n { block(sticky: true, align(center, "表 " + str(n.number))) }
+      target(n, table(columns: n.align.len(),
         align: n.align.map(a => if a == "right" { right } else if a == "center" { center } else { left }),
-        table.header(..n.children.first().children.map(c => strong(render(c.children)))), ..cells)
+        table.header(..n.children.first().children.map(c => strong(render(c.children)))), ..cells))
     } else if kind == "noteRef" { super(str(n.number)) }
     else if kind == "notes" {
       heading(level: 2, [注释])
       for note in n.children { super(str(note.number)); h(0.5em); render(note.children) }
+    } else if kind == "math" {
+      import "@preview/mitex:0.2.7": mitex
+      let formula = mitex(n.value, block: true)
+      if "number" in n {
+        target(n, grid(columns: (1fr, auto, 1fr), align: (left+horizon, center+horizon, right+horizon),
+          [], formula, text(size: 0.91em, fill: quiet, "（" + str(n.number) + "）")))
+      } else { formula }
     } else if kind == "inlineMath" {
       import "@preview/mitex:0.2.7": mitex
       mitex(n.value, block: n.display)

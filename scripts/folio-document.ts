@@ -1,3 +1,4 @@
+import { resolveReferences } from "./academic";
 import { parseFragment } from "parse5";
 import type { BlockNode, InlineNode, MarkdownDocument } from "@tanstack/markdown";
 import type { FolioDocument, Part, Span } from "../src/lib/folio-document";
@@ -108,8 +109,13 @@ function plain(nodes: Span[]): string {
     .join("");
 }
 
-export function compileFolio(parsed: MarkdownDocument, title: string, meta: FolioDocument["meta"]) {
-  const headings: TocHeading[] = [];
+export function compileFolio(
+  parsed: MarkdownDocument,
+  title: string,
+  meta: FolioDocument["meta"],
+  academic: { references?: unknown; number_equations?: unknown } = {},
+) {
+  const outline: Extract<Part, { type: "heading" }>[] = [];
   const ids = new Set<string>();
   const blocks = (nodes: BlockNode[], quote = false): Part[] => {
     const output: Part[] = [];
@@ -120,8 +126,9 @@ export function compileFolio(parsed: MarkdownDocument, title: string, meta: Foli
           const { id, depth: level } = block;
           if (!id || /\s/.test(id) || ids.has(id)) throw Error("Invalid heading in " + title);
           ids.add(id);
-          output.push({ type: "heading", id, level, children });
-          headings.push({ id, level, title: plain(children).trim() });
+          const h = { type: "heading" as const, id, level, children };
+          output.push(h);
+          outline.push(h);
           break;
         }
         case "paragraph": {
@@ -220,5 +227,16 @@ export function compileFolio(parsed: MarkdownDocument, title: string, meta: Foli
     meta,
     children: blocks(parsed.children),
   };
+  resolveReferences(document.children, {
+    references: academic.references,
+    numberEquations: academic.number_equations ?? meta.theme === "academic",
+  });
+  const last = document.children.find((n) => n.type === "heading" && n.role === "bibliography");
+  if (last?.type === "heading") outline.push(last);
+  const headings: TocHeading[] = outline.map(({ id, level, children }) => ({
+    id,
+    level,
+    title: plain(children).trim(),
+  }));
   return { document, headings };
 }

@@ -65,6 +65,37 @@ folio_theme: academic
 | `technical` 技术 | FastAPI、Django、Next.js，其余技术文章 |
 | `academic` 学术 | 数海拾贝、RL 奥德赛 |
 
+### 公式、图表和文献
+
+以下示例中，正文可以先引用后面的公式。学术主题默认给独立公式编号。显式设置 `number_equations: false` 后，仅标有标签的公式参与编号。行内公式不编号。
+
+```md
+---
+folio_theme: academic
+references:
+  little:
+    author: John D. C. Little
+    title: "A Proof for the Queuing Formula: L = λW"
+    year: 1961
+    doi: 10.1287/opre.9.3.383
+---
+
+参见 [@sec:law] 中的 [@eq:little] 和原论文 [@little]。
+
+## 利特尔定律 {#sec:law}
+
+$$
+L = \lambda W
+$$
+{#eq:little}
+```
+
+标题末尾写 `{#sec:key}`。图片或表格后空一行，单独写 `{#fig:key}` 或 `{#tbl:key}`。用 `[@fig:key]`、`[@tbl:key]` 引用。全篇标签须唯一。图、表、公式分别计数。代码和已有链接中的示例不会被改写。
+
+`references` 中每项可用标题字符串，也可提供 `title`、`author`、`publisher`、`year`、`doi`、`url`。多项引用可写成 `[@first; @second]`。文献按首次出现编号，重复引用复用同一条，未引文献不展示。缺失引用、重复标签、标签位置错误和非 HTTP(S) 文献链接都会使构建失败。网页和 PDF 各自使用文档树中的编号与链接。现阶段支持顺序编码，未接入 BibTeX 或 CSL。
+
+### 网页与 PDF 构建
+
 `bun run build:pdf` 会在 Vite 打包前为可见的普通 Markdown 生成 `public/content-pdf/<slug>.pdf`。本地请在 Python 3.12 虚拟环境中安装 `typst==0.15.2`，系统安装 Noto CJK 和 DejaVu 字体。带公式的文章首次编译需要下载 Typst 的 `@preview/mitex:0.2.7`。仅运行 `bun run build` 或 `bun run dev` 会清理历史 PDF 并隐藏下载入口。运行 `bunx vite preview` 可预览已生成的生产构建。
 
 ```sh

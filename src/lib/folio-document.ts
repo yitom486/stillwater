@@ -7,7 +7,7 @@ export type Span =
   | { type: "text" | "inlineCode"; value: string }
   | { type: "inlineMath"; value: string; display: boolean }
   | { type: "break"; hard: boolean }
-  | { type: "link"; href: string; title?: string; children: Span[] }
+  | { type: "link"; role?: "citation" | "cross"; href: string; title?: string; children: Span[] }
   | { type: "emphasis" | "strong" | "strike"; children: Span[] }
   | ({ type: "image" } & Picture)
   | { type: "noteRef"; number: number; id: string; referenceIndex?: number };
@@ -17,14 +17,21 @@ type Item = { type: "item"; checked?: boolean; children: Part[] };
 type Note = { type: "note"; number: number; id: string; referenceCount?: number; children: Part[] };
 
 export type Part =
-  | { type: "heading"; id: string; level: number; children: Span[] }
-  | { type: "paragraph"; align?: "center"; children: Span[] }
-  | ({ type: "figure"; children: Span[] } & Picture)
+  | { type: "heading"; role?: "bibliography"; id: string; level: number; children: Span[] }
+  | { type: "paragraph"; id?: string; align?: "center"; children: Span[] }
+  | ({ type: "figure"; id?: string; number?: number; children: Span[] } & Picture)
+  | { type: "math"; value: string; id?: string; number?: number }
   | { type: "rule" }
   | { type: "code"; value: string; language: string; file?: string }
   | { type: "quote"; alert?: string; children: Part[] }
   | { type: "list"; children: Item[]; start: number | null; tight: boolean }
-  | { type: "table"; children: Row[]; align: ("left" | "right" | "center" | null)[] }
+  | {
+      type: "table";
+      id?: string;
+      number?: number;
+      children: Row[];
+      align: ("left" | "right" | "center" | null)[];
+    }
   | { type: "notes"; children: Note[] };
 
 export interface FolioDocument {
